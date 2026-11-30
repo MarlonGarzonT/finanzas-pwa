@@ -97,14 +97,16 @@ export function fechaConHora(dia: string, hora: Date): Date {
 // Fecha con la que arranca el formulario de un movimiento nuevo, en el mes que
 // la persona tiene elegido (no necesariamente el de hoy). Se conserva el día y
 // la hora actuales, ajustando el día si el mes tiene menos días (31 → 30).
-// En un mes futuro arranca el día 1: copiar el día de hoy dejaba fechas como
-// el 30 de noviembre para algo anotado el 31 de octubre, y esos movimientos
-// salían como los más recientes. La fecha queda a la vista para cambiarla.
+// En un mes futuro arranca hoy: registrar algo en un mes que todavía no llega
+// casi nunca es lo que se quiere, y con el día 1 de ese mes (o el mismo día
+// copiado) quedaban movimientos de hoy guardados en el mes siguiente sin que
+// la persona lo notara. La fecha queda a la vista para cambiarla.
 export function fechaEnMesSeleccionado(mesSeleccionado: Date, ahora: Date = new Date()): Date {
   const diasEnMes = new Date(mesSeleccionado.getFullYear(), mesSeleccionado.getMonth() + 1, 0).getDate();
   const esFuturo =
     mesSeleccionado.getFullYear() * 12 + mesSeleccionado.getMonth() > ahora.getFullYear() * 12 + ahora.getMonth();
-  const dia = esFuturo ? 1 : Math.min(ahora.getDate(), diasEnMes);
+  if (esFuturo) return new Date(ahora);
+  const dia = Math.min(ahora.getDate(), diasEnMes);
   return new Date(
     mesSeleccionado.getFullYear(),
     mesSeleccionado.getMonth(),
