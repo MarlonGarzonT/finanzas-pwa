@@ -5,13 +5,10 @@ import type { DatosPresupuesto } from '../data/usePresupuesto';
 import type { GastoFijo, ModoIngreso, PresupuestoConfig } from '../types';
 import { formatearMonto } from '../utils/fechas';
 import { agruparPorMes, calcularIngresoBase, PRESUPUESTO_POR_DEFECTO } from '../utils/presupuesto';
-import { CampoMonto } from './CampoMonto';
-import { CampoTexto } from './CampoTexto';
 import { ClasificacionCategorias } from './ClasificacionCategorias';
 import { GastoFijoSheet } from './GastoFijoSheet';
 import { HojaInferior } from './HojaInferior';
-import { Segmentos } from './Segmentos';
-import { OpcionSelector, SelectorVidrio } from './SelectorVidrio';
+import { IconoCheck, IconoMas } from './Iconos';
 
 interface Props {
   abierto: boolean;
@@ -20,21 +17,57 @@ interface Props {
   onCerrar: () => void;
 }
 
-const MODOS: { valor: ModoIngreso; texto: string; como: string }[] = [
-  { valor: 'automatico', texto: 'Automático', como: 'Últimos 3 meses' },
-  { valor: 'variable', texto: 'Variable', como: 'Tus 2 meses más bajos' },
-  { valor: 'manual', texto: 'Manual', como: 'El que escribes' },
+const MODOS: { valor: ModoIngreso; texto: string; detalle: string }[] = [
+  { valor: 'automatico', texto: 'Automático', detalle: 'Promedio de tus últimos 3 meses' },
+  { valor: 'variable', texto: 'Variable', detalle: 'Tus 2 meses más bajos de los últimos 6' },
+  { valor: 'manual', texto: 'Manual', detalle: 'El que tú escribas' },
 ];
 
-// Ajustes del presupuesto: de dónde sale el ingreso base, cuánto ahorrar, los
-// gastos fijos y el bolsillo de cada categoría. Todo tiene un valor por
-// defecto: nada de esto hace falta para que la pestaña funcione.
+const soloDigitos = (texto: string) => texto.replace(/\D/g, '');
+const conMiles = (valor: number | null) => (valor ? valor.toLocaleString('es-CO') : '');
+
+// La marca de iOS para la opción elegida en una lista.
+const marca = <IconoCheck className="size-5 text-primary" />;
+
+interface PropsValor {
+  etiqueta: string;
+  valor: string;
+  onCambiar: (digitos: string) => void;
+  onListo: () => void;
+  prefijo?: string;
+  sufijo?: string;
+}
+
+// Un campo escrito dentro de la fila, alineado a la derecha, como los de
+// Ajustes del iPhone. Guarda al salir del campo o con Enter.
+function ValorEditable({ etiqueta, valor, onCambiar, onListo, prefijo, sufijo }: PropsValor) {
+  return (
+    <span className="flex items-center gap-1 text-[17px] cifras">
+      {prefijo && <span className="text-secundario">{prefijo}</span>}
+      <input
+        aria-label={etiqueta}
+        inputMode="numeric"
+        enterKeyHint="done"
+        autoComplete="off"
+        value={valor}
+        onChange={(e) => onCambiar(soloDigitos(e.target.value))}
+        onBlur={onListo}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+        placeholder="0"
+        className="w-32 min-w-0 bg-transparent text-right outline-none placeholder:text-black/30 dark:placeholder:text-white/30"
+      />
+      {sufijo && <span className="text-secundario">{sufijo}</span>}
+    </span>
+  );
+}
+
+// Ajustes del presupuesto como la app Ajustes del iPhone: listas agrupadas,
+// la opción elegida con su marca, los valores escritos en la misma fila y todo
+// se guarda solo (al elegir o al terminar de escribir), sin botón de guardar.
 export function AjustesPresupuestoSheet({ abierto, mes, datos, onCerrar }: Props) {
   const { presupuestoConfig, guardarPresupuestoConfig, transacciones, categorias, gastosFijos, crearGastoFijo, actualizarGastoFijo, eliminarGastoFijo } =
     useFinanzas();
-  const guardada = presupuestoConfig ?? PRESUPUESTO_POR_DEFECTO;
-  const [borrador, setBorrador] = useState<PresupuestoConfig>(guardada);
-  const [guardando, setGuardando] = useState(false);
+  const [borrador, setBorrador] = useState<PresupuestoConfig>(presupuestoConfig ?? PRESUPUESTO_POR_DEFECTO);
   const [error, setError] = useState<string | null>(null);
   const [editando, setEditando] = useState<GastoFijo | 'nuevo' | null>(null);
 
@@ -45,101 +78,114 @@ export function AjustesPresupuestoSheet({ abierto, mes, datos, onCerrar }: Props
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al abrir
   }, [abierto]);
 
-  // Cuánto daría el ingreso base con el modo elegido, antes de guardarlo.
+  // Cuánto da el ingreso base con lo elegido, aunque aún no se haya guardado.
   const base = useMemo(() => {
     const mapa = new Map(categorias.map((c) => [c.id, c]));
     return calcularIngresoBase(borrador, agruparPorMes(transacciones), transacciones, (id) => mapa.get(id), mes).monto;
   }, [borrador, transacciones, categorias, mes]);
   const equivaleAhorro = borrador.ahorroTipo === 'porcentaje' ? Math.round((borrador.ahorroValor / 100) * base) : borrador.ahorroValor;
-  const cambio = JSON.stringify(borrador) !== JSON.stringify(guardada);
 
   const categoriasDeGasto = categorias.filter((c) => c.tipo === 'egreso');
   const detectados = datos.fijos.filter((f) => f.origen === 'categoria' && f.detectado);
 
-  async function guardar() {
-    if (borrador.modoIngreso === 'manual' && !(borrador.ingresoManual && borrador.ingresoManual > 0)) {
-      return setError('Escribe tu ingreso del mes.');
-    }
-    if (borrador.ahorroTipo === 'porcentaje' && borrador.ahorroValor > 100) return setError('El porcentaje va de 0 a 100.');
+  // Se guarda solo lo que está completo: un ingreso manual vacío espera a que se escriba.
+  async function guardar(nuevo: PresupuestoConfig) {
+    setBorrador(nuevo);
+    if (nuevo.modoIngreso === 'manual' && !(nuevo.ingresoManual && nuevo.ingresoManual > 0)) return;
+    if (JSON.stringify(nuevo) === JSON.stringify(presupuestoConfig ?? PRESUPUESTO_POR_DEFECTO)) return;
     setError(null);
-    setGuardando(true);
     try {
-      await guardarPresupuestoConfig(borrador);
+      await guardarPresupuestoConfig(nuevo);
     } catch {
       setError('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
-    } finally {
-      setGuardando(false);
     }
   }
 
-  const cambiar = (parcial: Partial<PresupuestoConfig>) => setBorrador((b) => ({ ...b, ...parcial }));
-
   return (
     <>
-      <HojaInferior abierto={abierto} titulo="Ajustes del presupuesto" onCerrar={onCerrar} textoCerrar="Listo" cierreBloqueado={guardando}>
+      <HojaInferior abierto={abierto} titulo="Ajustes del presupuesto" onCerrar={onCerrar} textoCerrar="Listo">
+        {error && (
+          <p className="m-0 px-8 pt-4 text-[15px] text-alerta" role="alert">
+            {error}
+          </p>
+        )}
+
         <BlockTitle>Ingreso base</BlockTitle>
-        <div className="flex flex-col gap-3 px-4">
-          <SelectorVidrio>
-            {MODOS.map((m) => (
-              <OpcionSelector key={m.valor} active={borrador.modoIngreso === m.valor} onClick={() => cambiar({ modoIngreso: m.valor })}>
-                {m.texto}
-              </OpcionSelector>
-            ))}
-          </SelectorVidrio>
+        <List strong inset dividers className="mb-0">
+          {MODOS.map((m) => (
+            <ListItem
+              key={m.valor}
+              link
+              linkComponent="button"
+              contentClassName="w-full text-left"
+              linkProps={{ type: 'button', 'aria-pressed': borrador.modoIngreso === m.valor }}
+              chevron={false}
+              onClick={() => void guardar({ ...borrador, modoIngreso: m.valor })}
+              title={m.texto}
+              text={m.detalle}
+              after={borrador.modoIngreso === m.valor ? marca : undefined}
+            />
+          ))}
+        </List>
+        <List strong inset dividers className="mt-4 mb-0">
           {borrador.modoIngreso === 'manual' && (
-            <CampoMonto
-              valor={borrador.ingresoManual ? String(borrador.ingresoManual) : ''}
-              onCambiar={(v) => cambiar({ ingresoManual: v ? Number(v) : null })}
-              etiqueta="Tu ingreso del mes"
-              tono="ingreso"
+            <ListItem
+              title="Tu ingreso del mes"
+              after={
+                <ValorEditable
+                  etiqueta="Tu ingreso del mes"
+                  prefijo="$"
+                  valor={conMiles(borrador.ingresoManual)}
+                  onCambiar={(d) => setBorrador((b) => ({ ...b, ingresoManual: d ? Number(d) : null }))}
+                  onListo={() => void guardar(borrador)}
+                />
+              }
             />
           )}
-          <Segmentos
-            items={[
-              { etiqueta: 'Tu base', valor: formatearMonto(base) },
-              { etiqueta: 'Sale de', valor: MODOS.find((m) => m.valor === borrador.modoIngreso)?.como ?? '' },
-            ]}
-          />
-        </div>
+          <ListItem title="Tu base" after={<span className="text-[17px] cifras">{formatearMonto(base)}</span>} />
+        </List>
 
         <BlockTitle>Meta de ahorro</BlockTitle>
-        <div className="flex flex-col gap-3 px-4">
-          <SelectorVidrio>
-            <OpcionSelector
-              active={borrador.ahorroTipo === 'porcentaje'}
-              onClick={() => cambiar({ ahorroTipo: 'porcentaje', ahorroValor: PRESUPUESTO_POR_DEFECTO.ahorroValor })}
-            >
-              Porcentaje
-            </OpcionSelector>
-            <OpcionSelector active={borrador.ahorroTipo === 'monto'} onClick={() => cambiar({ ahorroTipo: 'monto', ahorroValor: equivaleAhorro })}>
-              Monto
-            </OpcionSelector>
-          </SelectorVidrio>
-          {borrador.ahorroTipo === 'porcentaje' ? (
-            <List strong inset className="m-0!">
-              <CampoTexto
-                etiqueta="Porcentaje de tu ingreso"
-                valor={String(borrador.ahorroValor)}
-                onCambiar={(v) => cambiar({ ahorroValor: Math.min(100, Number(v.replace(/\D/g, '').slice(0, 3)) || 0) })}
-                inputMode="numeric"
-                enterKeyHint="done"
+        <List strong inset dividers className="mb-0">
+          <ListItem
+            link
+            linkComponent="button"
+            contentClassName="w-full text-left"
+            linkProps={{ type: 'button', 'aria-pressed': borrador.ahorroTipo === 'porcentaje' }}
+            chevron={false}
+            onClick={() => void guardar({ ...borrador, ahorroTipo: 'porcentaje', ahorroValor: PRESUPUESTO_POR_DEFECTO.ahorroValor })}
+            title="Porcentaje del ingreso"
+            after={borrador.ahorroTipo === 'porcentaje' ? marca : undefined}
+          />
+          <ListItem
+            link
+            linkComponent="button"
+            contentClassName="w-full text-left"
+            linkProps={{ type: 'button', 'aria-pressed': borrador.ahorroTipo === 'monto' }}
+            chevron={false}
+            onClick={() => void guardar({ ...borrador, ahorroTipo: 'monto', ahorroValor: equivaleAhorro })}
+            title="Monto fijo"
+            after={borrador.ahorroTipo === 'monto' ? marca : undefined}
+          />
+        </List>
+        <List strong inset dividers className="mt-4 mb-0">
+          <ListItem
+            title={borrador.ahorroTipo === 'porcentaje' ? 'Porcentaje' : 'Cada mes'}
+            after={
+              <ValorEditable
+                etiqueta={borrador.ahorroTipo === 'porcentaje' ? 'Porcentaje de ahorro' : 'Ahorro cada mes'}
+                prefijo={borrador.ahorroTipo === 'monto' ? '$' : undefined}
+                sufijo={borrador.ahorroTipo === 'porcentaje' ? '%' : undefined}
+                valor={borrador.ahorroTipo === 'porcentaje' ? String(borrador.ahorroValor || '') : conMiles(borrador.ahorroValor)}
+                onCambiar={(d) =>
+                  setBorrador((b) => ({ ...b, ahorroValor: b.ahorroTipo === 'porcentaje' ? Math.min(100, Number(d.slice(0, 3)) || 0) : Number(d) || 0 }))
+                }
+                onListo={() => void guardar(borrador)}
               />
-            </List>
-          ) : (
-            <CampoMonto valor={borrador.ahorroValor ? String(borrador.ahorroValor) : ''} onCambiar={(v) => cambiar({ ahorroValor: Number(v) || 0 })} etiqueta="Cada mes" />
-          )}
-          <Segmentos items={[{ etiqueta: 'Equivale a', valor: `${formatearMonto(equivaleAhorro)} al mes` }]} />
-          {error && (
-            <p className="m-0 text-[15px] text-alerta" role="alert">
-              {error}
-            </p>
-          )}
-          {cambio && (
-            <Button large rounded onClick={guardar} disabled={guardando}>
-              {guardando ? 'Guardando…' : 'Guardar ingreso y ahorro'}
-            </Button>
-          )}
-        </div>
+            }
+          />
+          <ListItem title="Equivale a" after={<span className="text-[17px] cifras">{formatearMonto(equivaleAhorro)} al mes</span>} />
+        </List>
 
         <BlockTitle>Gastos fijos</BlockTitle>
         <List strong inset dividers className="mb-0">
@@ -147,41 +193,53 @@ export function AjustesPresupuestoSheet({ abierto, mes, datos, onCerrar }: Props
             <ListItem
               key={g.id}
               link
+              linkComponent="button"
+              contentClassName="w-full text-left"
+              linkProps={{ type: 'button' }}
               onClick={() => setEditando(g)}
               title={g.nombre}
-              after={<span className="cifras">{formatearMonto(g.monto)}</span>}
               text={g.activo ? `Día ${g.diaDelMes}` : `Día ${g.diaDelMes} · Pausado`}
+              after={<span className="text-[17px] cifras">{formatearMonto(g.monto)}</span>}
             />
           ))}
-          <ListItem link onClick={() => setEditando('nuevo')} title={<span className="text-primary">Agregar gasto fijo</span>} />
+          <ListItem
+            link
+            linkComponent="button"
+            contentClassName="w-full text-left"
+            linkProps={{ type: 'button' }}
+            chevron={false}
+            onClick={() => setEditando('nuevo')}
+            media={<IconoMas className="size-[22px] text-primary" />}
+            title={<span className="text-primary">Agregar gasto fijo</span>}
+          />
         </List>
 
         {detectados.length > 0 && (
           <>
             <BlockTitle>Detectados</BlockTitle>
             <List strong inset dividers className="mb-0">
-              {detectados.map((f) => (
-                <ListItem
-                  key={f.id}
-                  title={f.nombre}
-                  text={<span className="cifras">{`${formatearMonto(f.esperado)} · día ${Number(f.fecha.slice(8, 10))}`}</span>}
-                  after={
-                    <Button
-                      tonal
-                      rounded
-                      small
-                      inline
-                      className="min-h-11 px-3"
-                      onClick={() =>
-                        f.categoriaId &&
-                        void datos.aplicar({ tipo: 'confirmar-fijo', categoriaId: f.categoriaId, monto: f.esperado, dia: Number(f.fecha.slice(8, 10)) })
-                      }
-                    >
-                      Confirmar
-                    </Button>
-                  }
-                />
-              ))}
+              {detectados.map((f) => {
+                const dia = Number(f.fecha.slice(8, 10));
+                return (
+                  <ListItem
+                    key={f.id}
+                    title={f.nombre}
+                    text={<span className="cifras">{`${formatearMonto(f.esperado)} · día ${dia}`}</span>}
+                    after={
+                      <Button
+                        tonal
+                        rounded
+                        small
+                        inline
+                        className="min-h-11 px-4"
+                        onClick={() => f.categoriaId && void datos.aplicar({ tipo: 'confirmar-fijo', categoriaId: f.categoriaId, monto: f.esperado, dia })}
+                      >
+                        Confirmar
+                      </Button>
+                    }
+                  />
+                );
+              })}
             </List>
           </>
         )}
@@ -193,7 +251,6 @@ export function AjustesPresupuestoSheet({ abierto, mes, datos, onCerrar }: Props
           estadisticas={datos.estadisticas}
           onCambiar={datos.cambiarBolsillo}
         />
-        <div className="h-6" />
       </HojaInferior>
 
       <GastoFijoSheet

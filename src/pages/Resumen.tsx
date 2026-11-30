@@ -79,9 +79,6 @@ export function Resumen() {
             disponible={resumen.disponible}
             totalIngresos={resumen.ingresos}
             totalEgresos={resumen.gastos}
-            ahorro={resumen.ahorro}
-            prestado={resumen.prestamosDados}
-            devuelto={resumen.prestamosCobrados}
             filtro={filtroGrafico}
             onFiltroChange={setFiltroGrafico}
           />

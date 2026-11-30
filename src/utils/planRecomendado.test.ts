@@ -35,6 +35,8 @@ describe('planRecomendado', () => {
     expect(plan.gustos.pct).toBeCloseTo(0.2);
     expect(plan.gustos.porDia).toBe(20_000);
     expect(plan.topeGustos.monto).toBe(600_000);
+    const r = plan.repartoRecomendado;
+    expect(r.necesidades + r.ahorro + r.colchon + r.gustos).toBe(3_000_000);
     expect(plan.alcanza).toBe(true);
   });
 
@@ -71,6 +73,8 @@ describe('planRecomendado', () => {
     expect(plan.gustos.monto).toBe(0);
     // Aunque no alcance, el tope de gustos de buena práctica se sigue diciendo.
     expect(plan.topeGustos).toEqual({ monto: 400_000, pct: 0.2, porDia: 13_333 });
+    // La dona siempre suma el ingreso: el reparto de buena práctica del perfil exigente.
+    expect(plan.repartoRecomendado).toEqual({ necesidades: 1_100_000, ahorro: 300_000, colchon: 200_000, gustos: 400_000 });
   });
 
   it('5: por pago, en proporción a lo que trae cada uno', () => {

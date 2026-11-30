@@ -31,6 +31,11 @@ export interface PlanRecomendado {
   // El tope de gustos de buena práctica para el perfil (20 % o 30 % del
   // ingreso), aunque este mes no alcance: es la guía de cuánto gastar libremente.
   topeGustos: { monto: number; pct: number; porDia: number };
+  // Cómo debería repartirse el ingreso: siempre suma el ingreso base (el 100 %
+  // de la dona). Si el plan alcanza, son sus montos (el ahorro con el extra);
+  // si no, el de buena práctica del perfil: gustos, ahorro y colchón con sus
+  // porcentajes y lo demás para necesidades.
+  repartoRecomendado: { necesidades: number; ahorro: number; colchon: number; gustos: number };
   fondoEmergencia: { meta: number; actual: number; mesesParaLograrlo: number | null };
   porPago: PagoDelPlan[];
   liberacion: { credito: string; mes: string; monto: number } | null;
@@ -112,6 +117,17 @@ export function planRecomendado(datos: DatosPlan): PlanRecomendado | null {
   const extra = alcanza ? resto - gustos : 0;
   const ahorroTotal = ahorro + extra;
 
+  // Cómo debería repartirse el ingreso (siempre suma el 100 %). Si el plan no
+  // alcanza, es el de buena práctica del perfil; el día de pago y el fondo de
+  // emergencia guían con este mismo reparto.
+  const reparto = alcanza
+    ? { necesidades, ahorro: ahorroTotal, colchon, gustos }
+    : (() => {
+        const ahorroIdeal = Math.round(porcentajes.ahorro * base);
+        const colchonIdeal = Math.round(porcentajes.colchon * base);
+        return { necesidades: base - ahorroIdeal - colchonIdeal - topeGustos, ahorro: ahorroIdeal, colchon: colchonIdeal, gustos: topeGustos };
+      })();
+
   // Pagos del mes: los ingresos de al menos el 20 % del total.
   const totalRecibido = datos.ingresosUltimoMes.reduce((acc, p) => acc + p.monto, 0);
   const pagos = datos.ingresosUltimoMes
@@ -119,12 +135,11 @@ export function planRecomendado(datos: DatosPlan): PlanRecomendado | null {
     .sort((a, b) => a.dia - b.dia);
   const porPago: PagoDelPlan[] = pagos.length
     ? (() => {
-        const ahorros = repartir(ahorroTotal, pagos);
-        // Si no alcanza, el día de pago guía con el tope de buena práctica, como el hero.
-        const gustosPorPago = repartir(alcanza ? gustos : topeGustos, pagos);
+        const ahorros = repartir(reparto.ahorro, pagos);
+        const gustosPorPago = repartir(reparto.gustos, pagos);
         return pagos.map((p, i) => ({ etiqueta: p.etiqueta, dia: p.dia, ahorro: ahorros[i], gustos: gustosPorPago[i] }));
       })()
-    : [{ etiqueta: 'Al recibir tu ingreso', dia: 0, ahorro: ahorroTotal, gustos: alcanza ? gustos : topeGustos }];
+    : [{ etiqueta: 'Al recibir tu ingreso', dia: 0, ahorro: reparto.ahorro, gustos: reparto.gustos }];
 
   // El crédito activo que termina primero: esa cuota se libera.
   const primero = datos.creditos.filter((c) => !c.saldado).sort((a, b) => a.fechaFinal.localeCompare(b.fechaFinal))[0];
@@ -137,11 +152,12 @@ export function planRecomendado(datos: DatosPlan): PlanRecomendado | null {
     colchon: { monto: colchon, pct: pct(colchon) },
     gustos: { monto: gustos, pct: pct(gustos), porDia: Math.round(gustos / datos.diasDelMes) },
     topeGustos: { monto: topeGustos, pct: porcentajes.gustos, porDia: Math.round(topeGustos / datos.diasDelMes) },
+    repartoRecomendado: reparto,
     fondoEmergencia: {
       meta: fondoMeta,
       actual: datos.fondoActual,
       mesesParaLograrlo:
-        datos.fondoActual >= fondoMeta ? 0 : ahorroTotal > 0 ? Math.ceil((fondoMeta - datos.fondoActual) / ahorroTotal) : null,
+        datos.fondoActual >= fondoMeta ? 0 : reparto.ahorro > 0 ? Math.ceil((fondoMeta - datos.fondoActual) / reparto.ahorro) : null,
     },
     porPago,
     liberacion: primero ? { credito: primero.nombre, mes: formatearMesConAnio(primero.fechaFinal), monto: primero.cuota } : null,

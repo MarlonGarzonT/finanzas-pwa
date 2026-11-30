@@ -105,18 +105,21 @@ export function TarjetaRecomendacion({ recomendacion, onAccion, onDescartar }: P
       </SuperficieVidrio>
 
       {createPortal(
-        <Actions opened={menuAbierto} onBackdropClick={() => setMenuAbierto(false)}>
-          <ActionsGroup>
-            <ActionsLabel>{titulo}</ActionsLabel>
-            <ActionsButton onClick={() => descartar(DIAS_AHORA_NO)}>Ahora no</ActionsButton>
-            <ActionsButton onClick={() => descartar(DIAS_NO_APLICA)}>No aplica</ActionsButton>
-          </ActionsGroup>
-          <ActionsGroup>
-            <ActionsButton bold onClick={() => setMenuAbierto(false)}>
-              Cancelar
-            </ActionsButton>
-          </ActionsGroup>
-        </Actions>,
+        // Encima de las hojas (que también usan z-40): el menú y su fondo suben juntos.
+        <div className="relative z-50">
+          <Actions opened={menuAbierto} onBackdropClick={() => setMenuAbierto(false)}>
+            <ActionsGroup>
+              <ActionsLabel>{titulo}</ActionsLabel>
+              <ActionsButton onClick={() => descartar(DIAS_AHORA_NO)}>Ahora no</ActionsButton>
+              <ActionsButton onClick={() => descartar(DIAS_NO_APLICA)}>No aplica</ActionsButton>
+            </ActionsGroup>
+            <ActionsGroup>
+              <ActionsButton bold onClick={() => setMenuAbierto(false)}>
+                Cancelar
+              </ActionsButton>
+            </ActionsGroup>
+          </Actions>
+        </div>,
         document.getElementById('capa-hojas') ?? document.body
       )}
     </article>

@@ -17,7 +17,7 @@ import { FILTROS_INICIALES } from '../utils/filtrosHistorial';
 export function Historial() {
   const h = useHistorial();
   const esEscritorio = useEsEscritorio();
-  const { filtros, setFiltros, filtrosActivos, hayMovimientos, cargando, transacciones, transaccionesFiltradas, grupos, neto, categoriaPorId } = h;
+  const { filtros, setFiltros, filtrosActivos, hayMovimientos, cargando, transacciones, transaccionesFiltradas, grupos, categoriaPorId } = h;
 
   return (
     <Page className="pagina-con-pestanas">
@@ -89,14 +89,6 @@ export function Historial() {
             </Block>
           ) : (
             <div className="aparecer-suave">
-              {/* El balance a fondo (barras, estado, meses) vive en Reportes; aquí
-                  basta el total de lo que se está viendo. */}
-              <p className="mx-4 mt-3 mb-0 text-[15px] text-secundario cifras" aria-live="polite">
-                {transaccionesFiltradas.length} movimiento{transaccionesFiltradas.length === 1 ? '' : 's'} ·{' '}
-                <span className={`font-semibold ${neto > 0 ? 'text-ingreso' : neto < 0 ? 'text-alerta' : ''}`}>
-                  {formatearMontoConSigno(neto)}
-                </span>
-              </p>
               {grupos.map(({ clave, titulo: mes, movimientos: items }) => {
                 const netoMes = resumirMes(items, categoriaPorId).disponible;
                 return (
