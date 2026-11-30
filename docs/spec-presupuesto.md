@@ -26,7 +26,8 @@ ejemplos son casos de prueba: úsalos tal cual.
 | P5 | Meta de ahorro | 10 % del ingreso base, editable |
 | P6 | Referencias | Necesidades ≤ 60 %, gustos ≤ 30 %, ahorro ≥ 10 %, cuotas de deuda ≤ 35 %. **Tono neutro.** Solo "No te alcanza" y "Te pasaste" van en color de alerta |
 | P7 | Navegación | **(Por confirmar.)** Móvil: 5 pestañas (Resumen, Historial, **Presupuesto**, Reportes, Préstamos); **Perfil pasa al avatar** de la barra superior. Escritorio (`BarraLateral`): Presupuesto se agrega a la lista y Perfil se queda. Ver §6.1 |
-| P8 | Alcance | Fase 1: cálculo automático, pestaña y recomendaciones R1–R10. Fase 2: simulador, R11–R14 y ajustes avanzados |
+| P8 | Alcance | Fase 1: cálculo automático, **plan recomendado**, pestaña y recomendaciones R1–R10 y R15–R17. Fase 2: simulador, R11–R14 y ajustes avanzados |
+| P9 | Lo primero que se ve | El **plan recomendado** (§1.7): cuánto se puede gastar libremente al mes y por día, el reparto en porcentajes, la salud de las deudas y los pasos del día de pago. Va primero en **Presupuesto** (§6.2) y su parte de deudas va primero en **Préstamos → Créditos** (§6.6) |
 
 ---
 
@@ -131,6 +132,90 @@ Datos base: ingreso base **3.000.000**. Fijos: cuota de moto 700.000 (crédito),
 8. Modo variable: 2.000.000, 3.500.000, 2.400.000, 3.000.000, 3.200.000 y 2.800.000 → **2.200.000**.
 9. Una prima de 1.500.000 no cambia la base.
 
+### 1.7 Plan recomendado (lo primero que se ve)
+
+Responde "según buenas prácticas, ¿cuánto puedo gastar al mes y en qué porcentaje?".
+Es distinto de `libreParaGustos` (§1.2): aquel es lo que **sobra**; este es lo que
+**conviene** gastar, que puede ser menos.
+
+```ts
+export interface PlanRecomendado {
+  ingresoBase: number;
+  necesidades: { monto: number; pct: number };      // fijosEsperados + necesariosEsperados
+  deudas: { monto: number; pct: number; estado: 'sano' | 'al_limite' | 'alto' };
+  ahorro: { monto: number; pct: number; extra: number };  // extra = sobrante que se suma al ahorro
+  colchon: { monto: number; pct: number };          // imprevistos del mes
+  gustos: { monto: number; pct: number; porDia: number };
+  fondoEmergencia: { meta: number; actual: number; mesesParaLograrlo: number | null };
+  porPago: { etiqueta: string; dia: number; ahorro: number; gustos: number }[];  // §1.7.3
+  liberacion: { credito: string; mes: string; monto: number } | null;            // §1.7.4
+  perfil: 'exigente' | 'normal';
+  alcanza: boolean;
+  faltante: number;                                 // > 0 solo si alcanza = false
+}
+export function planRecomendado(datos: DatosPlan, hoy?: Date): PlanRecomendado | null;  // null sin ingreso base
+```
+
+#### 1.7.1 Perfil y porcentajes
+
+```
+deudasPct     = (Σ cuotas de créditos activos + fijos con clase gasto_deuda) / ingresoBase
+estadoDeudas  = deudasPct <= 30 % → 'sano' | <= 35 % → 'al_limite' | > 35 % → 'alto'
+fondoMeta     = 3 × (fijosEsperados + necesariosEsperados)
+fondoActual   = Σ de todos los movimientos de clase ahorro (histórico)
+perfil        = (deudasPct > 30 %  o  fondoActual < fondoMeta) ? 'exigente' : 'normal'
+```
+
+| Bolsillo | Perfil `exigente` | Perfil `normal` |
+|---|---|---|
+| Ahorro | 15 % | 10 % |
+| Colchón | 10 % | 5 % |
+| Tope de gustos | 20 % | 30 % |
+
+#### 1.7.2 Cálculo y ajuste cuando no alcanza
+
+```
+necesidades = fijosEsperados + necesariosEsperados
+resto       = ingresoBase − necesidades − ahorro − colchon
+gustos      = min(topeGustos, max(0, resto))
+extra       = max(0, resto − gustos)          → se suma al ahorro ("Incluye extra")
+porDia      = gustos / días del mes
+```
+
+Si `resto < 0`, se ajusta en este orden hasta que `resto >= 0`:
+1. El colchón baja a 0.
+2. El ahorro baja hasta un mínimo de 5 %.
+3. Si aún no alcanza: `alcanza = false`, gustos 0 y `faltante = −resto` (con el ahorro mínimo del 5 % incluido).
+
+#### 1.7.3 Por pago (lo que se hace el día que llega la plata)
+
+- **Pagos del mes:** se toman los ingresos ordinarios del último mes cerrado. Cada ingreso ≥ 20 % del total es un pago; los menores se ignoran. Su etiqueta es la descripción ("Quincena", "Salario") y su día, el día del mes.
+- **Reparto:** el ahorro (con el extra) y el tope de gustos se dividen entre los pagos **en proporción a su monto**, redondeados al múltiplo de 1.000. La diferencia del redondeo va al último pago.
+- **Sin pagos detectados:** se usa un solo pago, "Al recibir tu ingreso".
+
+#### 1.7.4 Liberación de deuda
+
+El crédito activo que **termina primero**, según `estadosCreditos` (`src/utils/creditos.ts`):
+`{ credito: nombre, mes: mes y año de la última cuota, monto: cuota }`.
+La UI lo muestra con la indicación de pasar esa cuota al ahorro, no a gustos.
+
+#### 1.7.5 Casos de aceptación (`presupuesto.test.ts`)
+
+1. **Exigente por deudas:**
+   - Datos: ingreso 3.000.000, fijos 1.000.000 (cuotas 950.000 = 31,7 %), necesarios 650.000, fondo 0.
+   - Esperado: necesidades **1.650.000 (55 %)**, deudas **al_limite**, ahorro **450.000 (15 %)**, colchón **300.000 (10 %)**, gustos **600.000 (20 %)**, por día **20.000** (mes de 30 días), extra **0**.
+2. **Normal con sobrante:**
+   - Datos: ingreso 4.000.000, fijos 800.000 (cuotas 400.000 = 10 %), necesarios 1.000.000, fondo 6.000.000 (≥ meta de 5.400.000).
+   - Esperado: ahorro **400.000**, colchón **200.000**, gustos **1.200.000 (30 %)**, extra **400.000**.
+3. **Ajustado:** ingreso 2.500.000, necesidades 2.200.000, perfil exigente. El colchón baja a 0 y el ahorro a 5 % (**125.000**); gustos **175.000**, `alcanza = true`.
+4. **No alcanza:** ingreso 2.000.000, necesidades 2.100.000 → `alcanza = false`, faltante **200.000** (100.000 de necesidades + 100.000 del ahorro mínimo).
+5. **Por pago:**
+   - Datos: pagos del último mes de 1.200.000 (día 15) y 1.800.000 (día 30, contado en el mes siguiente); ahorro 450.000; gustos 600.000.
+   - Esperado: quincena → ahorro **180.000**, gustos **240.000**; salario → ahorro **270.000**, gustos **360.000**.
+6. **Estado de deudas:** 28 % → sano; 33 % → al_limite; 40 % → alto.
+7. **Fondo de emergencia:** meta con necesidades de 1.650.000 = **4.950.000**; con ahorro de 450.000 al mes y 0 acumulado → **11 meses**.
+8. **Liberación:** créditos que terminan en jun-2027 (cuota 250.000) y en ene-2028 (cuota 700.000) → liberación **jun-2027 · 250.000**.
+
 ---
 
 ## 2. Detección automática
@@ -234,6 +319,9 @@ export function recomendaciones(datos: DatosRecomendaciones, hoy?: Date): Recome
 | R12 | `categoria-subio:<catId>` *(fase 2)* | Proyección del mes de una categoría > 130 % de su promedio y diferencia ≥ 100.000 | 45 | mejora | "<Trago> va N % arriba de tu promedio" | Este mes: $ · Promedio: $ | ninguna |
 | R13 | `hormiga:<item>` *(fase 2)* | ≥ 4 movimientos ≤ 20.000 con la misma descripción normalizada en el mes (A6 del plan) | 40 | mejora | "<Tintos>: $X al mes" | Veces: N · Al mes: $ · Al año: $ | ninguna |
 | R14 | `gastos-anuales` *(fase 2)* | Noviembre o diciembre, sin gastos del año y con ≥ 6 meses de datos | 35 | mejora | "Prepárate para enero" | SOAT · Matrícula · Predial | abrir gastos del año |
+| R15 | `tarjeta-doble:<catId>` | Una categoría de bolsillo **fijo** o naturaleza `deuda` tiene movimientos cuya descripción coincide con `/tarjeta\|visa\|mastercard\|extracto/i` | 85 | alerta | "¿El pago de tu tarjeta cuenta doble?" | Pago: $ · Categoría hoy: <Credito> | dos acciones: **"Registro cada compra"** aplica mover esos movimientos a la categoría con naturaleza `pago_tarjeta` (no es gasto); **"No registro las compras"** descarta por 365 días |
+| R16 | `fijo-sin-monto:<catId>` | Categoría con `esFijo` y sin movimientos en los últimos 3 meses | 45 | mejora | "Falta el valor de <Claude>" | Fijo: Sí · Pagos registrados: 0 | navegar a ajustes → gastos fijos con la categoría preseleccionada |
+| R17 | `cuota-sin-credito:<catId>` | Movimientos de naturaleza `deuda` cuya descripción coincide con `/cuota\|cr[eé]dito/i`, sin `creditoId`, en ≥ 1 de los últimos 2 meses, y que no coinciden con R15 | 55 | mejora | "¿<Segunda cuota> es de un crédito activo?" | Monto: $ · Último pago: <mes> | navegar a Préstamos → Créditos → nuevo crédito, con nombre y cuota prellenados |
 
 **Copy:** los títulos son cortos, con verbo o pregunta, sin regaños ni signos de
 exclamación. Los segmentos llevan el dato; nunca hay un párrafo explicativo.
@@ -377,34 +465,47 @@ Aplica la ley de skills de `CLAUDE.md`, `DESIGN.md` y las reglas de §9. Mobile-
 ### 6.2 Pantalla Presupuesto (de lo más a lo menos importante)
 
 1. **`SelectorMes`**, igual que en Resumen. En meses pasados, la pantalla muestra el cierre.
-2. **Hero:**
-   - "Para gustos te quedan" + `quedanParaGustos` (48 px, `cifras`), el único número grande;
-   - debajo, segmentos **Por día** · **Días que faltan** · **Estado** ("Vas bien" / "Te pasaste" / "No te alcanza", estos dos en `text-alerta`).
-3. **"Qué deberías hacer"**: las 3 recomendaciones de mayor prioridad, cada una en una tarjeta calma (`SuperficieVidrio` sin color de fondo):
+2. **"Tu plan"** (§1.7). Es el primer bloque y responde "¿cuánto puedo gastar?":
+   - **Dato principal** (el único grande de la pantalla): "Puedes gastar en gustos" + `gustos.monto` al mes (48 px, `cifras`). Debajo, segmentos **Por día** y **Por pago**.
+   - **Reparto recomendado:** `BarraReparto` del ingreso base en Necesidades, Ahorro (con el extra), Colchón y Gustos, más una fila de segmentos por bolsillo con monto y porcentaje ("Ahorro · $465.000 · 15 %"). Si `extra > 0`, el ahorro lleva el segmento "Incluye extra: $X".
+   - **Deudas:** segmentos **Cuotas** (`deudas.pct` con la referencia "hasta 35 %") y **Estado**:
+     - **sano:** "Sano";
+     - **al límite:** "Al límite", en color neutro;
+     - **alto:** "Alto", en `text-alerta`.
+
+     Si el estado es `al_limite` o `alto`, un callout con ícono: "Nuevos créditos: No recomendado". Si hay `liberacion`, otro callout: "Cuando termines <iPhone> (<jun 2027>): $250.000 → ahorro".
+   - **Fondo de emergencia:** segmentos Meta, Llevas y Meses para lograrlo.
+   - **"El día que te pagan":** una fila por pago (§1.7.3), con segmentos **Separa para ahorro: $X** y **Tope de gustos: $Y**.
+   - Si `alcanza = false`: el dato principal pasa a "Te faltan" + monto, en `text-alerta`.
+   - Si el último mes cerrado tuvo un ingreso ≥ 8 % menor que la base, un callout: "Tu ingreso bajó · Gustos ajustados: $X", con el plan recalculado sobre ese ingreso.
+3. **"Este mes":**
+   - "Te quedan para gustos" + `min(quedanParaGustos, plan.gustos.monto − gustosGastados)`. Se usa el menor de los dos: el tope del plan manda aunque sobre plata. Va a 28 px: el número grande de la pantalla es el del plan;
+   - debajo, segmentos **Gastado en gustos** · **Por día** · **Días que faltan** · **Estado** ("Vas bien" / "Te pasaste" / "No te alcanza", estos dos en `text-alerta`).
+4. **"Qué deberías hacer"**: las 3 recomendaciones de mayor prioridad, cada una en una tarjeta calma (`SuperficieVidrio` sin color de fondo):
    - un punto de color según el tono (alerta coral, mejora acento, logro esmeralda);
    - el título;
    - los segmentos;
    - el botón de la acción (secundario, `tonal`) y el menú "…" con "Ahora no" y "No aplica".
    - Fila-enlace "Ver todas (N)" si hay más.
    - Sin recomendaciones: segmento "Todo en orden" con su ícono.
-4. **"Cómo se reparte tu ingreso"**: `BarraReparto` del ingreso base en Fijos, Necesarios, Ahorro y Gustos (gastado y libre). Debajo, segmentos con cada bolsillo `real / esperado` y el ingreso base (con la etiqueta "estimado" si aplica).
-5. **"Fijos del mes"**: lista de §2.3.
+5. **"Avance por bolsillo"**: por bolsillo, lo gastado frente al plan (§1.7), con segmentos `real / plan` (Fijos, Necesarios, Ahorro, Colchón, Gustos) y el ingreso base, con la etiqueta "estimado" si aplica. No repite la barra del plan: aquí solo van los avances.
+6. **"Fijos del mes"**: lista de §2.3.
    - Cada fila lleva nombre, la etiqueta "Detectado" si aplica, fecha, estado (Pagado / Pendiente / Vencido en `text-alerta`) y monto.
    - En pendiente, la acción "Registrar pago" abre `NuevoMovimientoSheet` prellenado (monto, categoría, `gastoFijoId` y fecha de hoy).
    - En los créditos, la fila lleva al crédito.
-6. **"Indicadores"**: segmentos con el porcentaje y la referencia ("Cuotas 40 % · ref. hasta 35 %"), **sin color de alerta**.
-7. **Botón principal** (`BotonPrincipal`, el único con efecto de la pantalla): "¿Puedo sumar un gasto fijo?". Abre el simulador (fase 2; en la fase 1 la pantalla no lleva botón principal).
-8. Fila-enlace "Ajustes del presupuesto" (§6.4).
+7. **"Indicadores"**: segmentos de Necesidades, Gustos y Ahorro (promedio de 3 meses) con su referencia, **sin color de alerta**. Las cuotas ya están en "Tu plan".
+8. **Botón principal** (`BotonPrincipal`, el único con efecto de la pantalla): "¿Puedo sumar un gasto fijo?". Abre el simulador (fase 2; en la fase 1 la pantalla no lleva botón principal).
+9. Fila-enlace "Ajustes del presupuesto" (§6.4).
 
 **Estados vacíos:**
 - Sin ingresos registrados: segmentos "Ingreso base: sin datos" y "Qué hacer: registra tu ingreso del mes", más un botón para registrarlo.
-- Sin un mes cerrado: el hero muestra lo del mes en curso, marcado "estimado".
+- Sin un mes cerrado: "Tu plan" se calcula con lo registrado este mes y se marca "estimado".
 
 ### 6.3 Resumen
 
-Arriba del Disponible, una fila calma con los segmentos **"Para gustos: $X"** y
-**"Por día: $Y"**, que lleva a `/presupuesto`. Sin efectos. No duplica la pantalla
-entera.
+Arriba del Disponible, una fila calma con los segmentos **"Te quedan para gustos: $X"**
+(el mismo valor de "Este mes", §6.2 punto 3) y **"Por día: $Y"**, que lleva a
+`/presupuesto`. Sin efectos. No duplica la pantalla entera.
 
 ### 6.4 Ajustes del presupuesto (hoja desde la pestaña)
 
@@ -424,6 +525,28 @@ entera.
 - Si es `no_alcanza`: "Tendrías que bajar gustos en: $X · Hoy gastas: $Y".
 - **Acción:** "Agregarlo a mis fijos" abre el formulario de gasto fijo. Si es cuota de crédito, abre `NuevoCreditoSheet`.
 
+### 6.6 Préstamos → Créditos: "Tus deudas" primero
+
+La salud de las deudas también es lo primero en la vista de créditos
+(`src/components/VistaCreditos.tsx`): ahí es donde se decide si tomar otro crédito.
+Arriba de las tarjetas de crédito existentes, un bloque calmo (`SuperficieVidrio`, sin
+efectos) con los **mismos valores** de `planRecomendado` (§1.7), obtenidos con
+`usePresupuesto`. No se recalcula aparte.
+
+- **Segmentos:**
+  - **Cuotas al mes:** `deudas.monto`;
+  - **De tu ingreso:** `deudas.pct` con "ref. hasta 35 %";
+  - **Estado:** Sano / Al límite / Alto, este último en `text-alerta`.
+- **Callouts con ícono:**
+  - si el estado es `al_limite` o `alto`: "Nuevos créditos: No recomendado";
+  - si hay `liberacion`: "Termina primero: <nombre> · <mes año> · $X libres → ahorro".
+- **Acción:** fila-enlace "Ver mi plan" a `/presupuesto`.
+- **Sin ingreso base:** el bloque muestra solo "Cuotas al mes" y el segmento "De tu ingreso: registra tu ingreso para calcularlo".
+- **Sin créditos activos:** el bloque no se muestra.
+
+El orden del resto de la vista no cambia: después de este bloque siguen las tarjetas
+de crédito y luego el resumen de intereses.
+
 ---
 
 ## 7. Fases, ramas y aceptación
@@ -437,12 +560,14 @@ claro y oscuro antes del PR.
 
 1. SQL §4.
 2. Tipos, `db.ts`, contexto y `usePresupuesto` (§5).
-3. `presupuesto.ts`: modelo (§1), detección (§2) y pruebas de §1.6 (casos 1–4 y 7–9).
-4. `recomendaciones.ts`: R1–R10, aplicar y descartar, con las pruebas de §3.3.
-5. Navegación (§6.1), pantalla (§6.2 sin el punto 7), fila en Resumen (§6.3) y ajustes (§6.4).
+3. `presupuesto.ts`: modelo (§1), **plan recomendado (§1.7)**, detección (§2), pruebas de §1.6 (casos 1–4 y 7–9) y todas las de §1.7.5.
+4. `recomendaciones.ts`: R1–R10 y R15–R17, aplicar y descartar, con las pruebas de §3.3.
+5. Navegación (§6.1), pantalla (§6.2 sin el punto 8), fila en Resumen (§6.3), ajustes (§6.4) y el bloque de deudas en Préstamos (§6.6).
 6. Actualizar `DESIGN.md`.
 
 **Aceptación de la fase 1:**
+- Lo primero que se ve en Presupuesto es "Puedes gastar en gustos $X al mes", con el reparto en porcentajes, el estado de las deudas y lo que hay que separar en cada pago. Con los datos del caso 1 de §1.7.5 dice **$600.000**, **20.000 por día**, ahorro **15 %** y deudas **Al límite**.
+- En Préstamos → Créditos, el primer bloque es "Tus deudas" (§6.6), con los mismos números que en Presupuesto.
 - Un usuario que **nunca configuró nada** entra a Presupuesto y ve un número de "Para gustos te quedan", su reparto y recomendaciones calculadas de sus registros.
 - Con datos donde "Trago" está como necesario, aparece R5. Tocar "Sí, es un gusto" mueve su promedio a Gustos al instante, y "Deshacer" lo revierte.
 - Una categoría que se paga cada mes por un valor parecido aparece en "Fijos del mes" como "Detectado". Al confirmarla queda en `gastos_fijos` y la etiqueta desaparece.

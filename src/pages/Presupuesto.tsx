@@ -6,26 +6,24 @@ import { AvisoDeshacer } from '../components/AvisoDeshacer';
 import { BotonPerfil } from '../components/BotonPerfil';
 import { Cargando } from '../components/Cargando';
 import { EncabezadoWeb } from '../components/EncabezadoWeb';
-import { HeroPresupuesto } from '../components/HeroPresupuesto';
-import { IconoCheck } from '../components/Iconos';
+import { HeroPlanPresupuesto } from '../components/HeroPlanPresupuesto';
 import { IndicadoresPresupuesto } from '../components/IndicadoresPresupuesto';
 import { ListaFijosDelMes } from '../components/ListaFijosDelMes';
 import { NuevoMovimientoSheet } from '../components/NuevoMovimientoSheet';
-import { RepartoIngreso } from '../components/RepartoIngreso';
+import { BotonPrincipal } from '../components/BotonPrincipal';
+import { PresupuestoEnGraficas } from '../components/PresupuestoEnGraficas';
+import { RecomendacionesSheet } from '../components/RecomendacionesSheet';
 import { Aviso, Segmentos } from '../components/Segmentos';
 import { SelectorMes } from '../components/SelectorMes';
 import { SelectorPeriodo } from '../components/SelectorPeriodo';
-import { TarjetaRecomendacion } from '../components/TarjetaRecomendacion';
 import type { MovimientoInicial } from '../components/useFormularioMovimiento';
 import { useFinanzas } from '../data/FinanzasContext';
 import { usePresupuesto } from '../data/usePresupuesto';
 import type { NuevaTransaccion } from '../types';
-import { fechaConHora } from '../utils/fechas';
+import { fechaConHora, formatearMonto } from '../utils/fechas';
 import type { FijoDelMes } from '../utils/presupuesto';
 import type { AccionRecomendacion } from '../utils/recomendaciones';
 import { aniosConDatos } from '../utils/tablero';
-
-const RECOMENDACIONES_VISIBLES = 3;
 
 // Movimiento que se está registrando desde la pantalla, con lo que ya va escrito.
 interface Registro {
@@ -33,23 +31,23 @@ interface Registro {
   gastoFijoId: string | null;
 }
 
-// Presupuesto: cuánto queda para gustos, qué hacer, cómo se reparte el
-// ingreso, los fijos del mes y los indicadores, en ese orden (lo más
-// importante primero). Sin efectos: aquí todo es para leer y decidir.
+// Presupuesto. Lo primordial va primero, como el Disponible de Resumen:
+// cuánto puedes gastar en gustos, con el botón de Recomendaciones (el único con
+// efectos de la pantalla). Después, el presupuesto del
+// mes en gráficas (reparto, avance por bolsillo, deudas y fondo), los fijos
+// y los indicadores.
 export function Presupuesto() {
   const { cargando, transacciones, categorias, crearMovimiento, crearCategoria } = useFinanzas();
   const navegar = useNavigate();
   const [mes, setMes] = useState(() => new Date());
   const datos = usePresupuesto(mes);
-  const [verTodas, setVerTodas] = useState(false);
+  const [recomendacionesAbierto, setRecomendacionesAbierto] = useState(false);
   const [ajustesAbierto, setAjustesAbierto] = useState(false);
   const [registro, setRegistro] = useState<Registro | null>(null);
   const [aviso, setAviso] = useState({ visible: false, version: 0 });
   const anios = useMemo(() => aniosConDatos(transacciones), [transacciones]);
 
-  const { presupuesto, avance, fijos, indicadores, recomendaciones } = datos;
-  const sinIngreso = presupuesto.ingreso.monto <= 0;
-  const visibles = verTodas ? recomendaciones : recomendaciones.slice(0, RECOMENDACIONES_VISIBLES);
+  const { presupuesto, avance, fijos, indicadores, recomendaciones, plan } = datos;
   const categoriaAhorro = categorias.find((c) => c.tipo === 'egreso' && c.naturaleza === 'ahorro');
 
   const cerrarAviso = useCallback(() => setAviso((a) => ({ ...a, visible: false })), []);
@@ -85,30 +83,6 @@ export function Presupuesto() {
     setRegistro(null);
   }
 
-  const reparto = (lugar: string) => (
-    <section aria-labelledby={`titulo-reparto-${lugar}`}>
-      <BlockTitle id={`titulo-reparto-${lugar}`}>Cómo se reparte tu ingreso</BlockTitle>
-      <div className="mx-4 rounded-3xl bg-ios-light-surface-1 p-4 lg:mx-0 dark:bg-ios-dark-surface-1">
-        <RepartoIngreso presupuesto={presupuesto} avance={avance} />
-      </div>
-    </section>
-  );
-
-  const indicadoresSeccion = (lugar: string) => (
-    <section aria-labelledby={`titulo-indicadores-${lugar}`}>
-      <BlockTitle id={`titulo-indicadores-${lugar}`}>Indicadores</BlockTitle>
-      <div className="mx-4 lg:mx-0">
-        <IndicadoresPresupuesto indicadores={indicadores} />
-      </div>
-    </section>
-  );
-
-  const botonAjustes = (
-    <Button tonal rounded inline className="min-h-11 px-5" onClick={() => setAjustesAbierto(true)}>
-      Ajustes
-    </Button>
-  );
-
   return (
     <Page className="pagina-con-pestanas">
       <Navbar className="lg:hidden" centerTitle title="Presupuesto" right={<BotonPerfil />} />
@@ -117,7 +91,9 @@ export function Presupuesto() {
         acciones={
           <>
             <SelectorPeriodo mes={mes} anios={anios} onCambiar={setMes} />
-            {botonAjustes}
+            <Button tonal rounded inline className="min-h-11 px-5" onClick={() => setAjustesAbierto(true)}>
+              Ajustes
+            </Button>
           </>
         }
       />
@@ -125,83 +101,79 @@ export function Presupuesto() {
       {cargando ? (
         <Cargando />
       ) : (
-        // En el celular, una sola columna en orden de importancia. En escritorio,
-        // dos columnas: a la izquierda lo que se decide (cuánto queda, qué hacer,
-        // los fijos) y a la derecha el panorama (reparto e indicadores). El
-        // reparto y los indicadores se dibujan en el lugar de cada tamaño.
-        <div className="aparecer-suave columna-web lg:mx-auto lg:grid lg:max-w-[1480px] lg:grid-cols-12 lg:items-start lg:gap-x-8 lg:px-8">
-          <div className="lg:col-span-7">
-            <div className="lg:hidden">
-              <SelectorMes mes={mes} onCambiar={setMes} />
-            </div>
-
-            {/* 1. Cuánto queda para gustos. */}
-            {sinIngreso ? (
-              <section aria-label="Falta tu ingreso" className="flex flex-col gap-3 px-4 pt-2 lg:px-0">
-                <Segmentos
-                  items={[
-                    { etiqueta: 'Ingreso base', valor: 'Sin datos' },
-                    { etiqueta: 'Qué hacer', valor: 'Registra tu ingreso del mes' },
-                  ]}
-                />
-                <Button large rounded onClick={() => setRegistro({ inicial: { tipo: 'ingreso' }, gastoFijoId: null })}>
-                  Registrar ingreso
-                </Button>
-              </section>
-            ) : (
-              <HeroPresupuesto avance={avance} ingreso={presupuesto.ingreso} />
-            )}
-
-            {/* 2. Qué debería hacer. */}
-            <section aria-labelledby="titulo-que-hacer">
-              <BlockTitle id="titulo-que-hacer">Qué deberías hacer</BlockTitle>
-              <div className="flex flex-col gap-3 px-4 lg:px-0">
-                {recomendaciones.length === 0 ? (
-                  <Aviso icono={<IconoCheck className="size-3.5" />}>Todo en orden. Cuando haya algo que mejorar, aparecerá aquí.</Aviso>
-                ) : (
-                  visibles.map((r) => (
-                    <TarjetaRecomendacion
-                      key={r.clave}
-                      recomendacion={r}
-                      onAccion={ejecutarAccion}
-                      onDescartar={(dias) => datos.descartar(r.clave, dias)}
-                    />
-                  ))
-                )}
-                {recomendaciones.length > RECOMENDACIONES_VISIBLES && (
-                  <Button clear rounded className="min-h-11" onClick={() => setVerTodas((v) => !v)} aria-expanded={verTodas}>
-                    {verTodas ? 'Ver menos' : `Ver todas (${recomendaciones.length})`}
-                  </Button>
-                )}
-              </div>
-            </section>
-
-            {/* 3. Cómo se reparte el ingreso (celular). */}
-            {!sinIngreso && <div className="lg:hidden">{reparto('movil')}</div>}
-
-            {/* 4. Fijos del mes. */}
-            <section id="fijos" aria-labelledby="titulo-fijos" className="scroll-mt-4">
-              <BlockTitle id="titulo-fijos">Fijos del mes</BlockTitle>
-              <ListaFijosDelMes fijos={fijos} onPagar={pagar} onAbrirCredito={(creditoId) => navegar('/prestamos', { state: { creditoId } })} />
-            </section>
-
-            {/* 5. Indicadores (celular) y ajustes. */}
-            <div className="lg:hidden">
-              {!sinIngreso && indicadoresSeccion('movil')}
-              <List strong inset>
-                <ListItem link title="Ajustes del presupuesto" onClick={() => setAjustesAbierto(true)} />
-              </List>
-            </div>
+        // Cuadrícula de 12 columnas en escritorio; en el celular, una sola
+        // columna en el mismo orden (el del DOM).
+        <div className="aparecer-suave columna-web flex flex-col gap-4 lg:mx-auto lg:grid lg:max-w-[1480px] lg:grid-cols-12 lg:items-stretch lg:gap-5 lg:px-8">
+          <div className="lg:hidden">
+            <SelectorMes mes={mes} onCambiar={setMes} />
           </div>
 
-          {!sinIngreso && (
-            <aside aria-label="Panorama del mes" className="hidden lg:col-span-5 lg:block">
-              {reparto('web')}
-              {indicadoresSeccion('web')}
-            </aside>
+          {/* 1. Lo primordial: cuánto puedes gastar al mes. */}
+          {plan ? (
+            <div className="lg:col-span-12">
+              <HeroPlanPresupuesto plan={plan} estimado={presupuesto.ingreso.estimado} />
+              <div className="mx-auto mt-4 w-full max-w-xs px-4 lg:mx-0 lg:px-0">
+                <BotonPrincipal
+                  texto="Recomendaciones"
+                  etiqueta={`Recomendaciones, ${recomendaciones.length} para hacer ahora`}
+                  onClick={() => setRecomendacionesAbierto(true)}
+                />
+              </div>
+              {datos.ingresoBajo && (
+                <div className="mx-4 mt-3 lg:mx-0">
+                  <Aviso icono="!">
+                    <span className="font-semibold">Tu ingreso bajó:</span> el último mes entraron {formatearMonto(datos.ingresoBajo.ingreso)} y el plan se
+                    ajustó a eso
+                  </Aviso>
+                </div>
+              )}
+            </div>
+          ) : (
+            <section aria-label="Falta tu ingreso" className="flex flex-col gap-3 px-4 pt-2 lg:col-span-12 lg:px-0">
+              <Segmentos
+                items={[
+                  { etiqueta: 'Ingreso base', valor: 'Sin datos' },
+                  { etiqueta: 'Qué hacer', valor: 'Registra tu ingreso del mes' },
+                ]}
+              />
+              <Button large rounded onClick={() => setRegistro({ inicial: { tipo: 'ingreso' }, gastoFijoId: null })}>
+                Registrar ingreso
+              </Button>
+            </section>
           )}
+
+          {/* 2. El presupuesto del mes, en gráficas. */}
+          {plan && <PresupuestoEnGraficas plan={plan} presupuesto={presupuesto} avance={avance} />}
+
+          {/* 3. Fijos, indicadores y ajustes. */}
+          <section id="fijos" aria-labelledby="titulo-fijos" className="scroll-mt-4 lg:col-span-12 xl:col-span-7">
+            <BlockTitle id="titulo-fijos">Fijos del mes</BlockTitle>
+            <ListaFijosDelMes fijos={fijos} onPagar={pagar} onAbrirCredito={(creditoId) => navegar('/prestamos', { state: { creditoId } })} />
+          </section>
+          <div className="lg:col-span-12 xl:col-span-5">
+            {plan && (
+              <section aria-labelledby="titulo-indicadores">
+                <BlockTitle id="titulo-indicadores">Indicadores</BlockTitle>
+                <div className="mx-4 lg:mx-0">
+                  <IndicadoresPresupuesto indicadores={indicadores} />
+                </div>
+              </section>
+            )}
+            <List strong inset className="lg:hidden">
+              <ListItem link title="Ajustes del presupuesto" onClick={() => setAjustesAbierto(true)} />
+            </List>
+          </div>
         </div>
       )}
+
+      <RecomendacionesSheet
+        abierto={recomendacionesAbierto}
+        onCerrar={() => setRecomendacionesAbierto(false)}
+        plan={plan}
+        recomendaciones={recomendaciones}
+        onAccion={ejecutarAccion}
+        onDescartar={datos.descartar}
+      />
 
       <AjustesPresupuestoSheet abierto={ajustesAbierto} mes={mes} datos={datos} onCerrar={() => setAjustesAbierto(false)} />
 
