@@ -12,6 +12,7 @@ import { NuevoCreditoSheet } from './NuevoCreditoSheet';
 import { PagoCreditoSheet } from './PagoCreditoSheet';
 import { ResumenInteresesCreditos } from './ResumenInteresesCreditos';
 import { TarjetaCredito } from './TarjetaCredito';
+import { TusDeudas } from './TusDeudas';
 
 // Hoja abierta encima de la lista: crédito nuevo, edición o pago de cuota.
 type Formulario = 'nuevo' | 'editar' | 'pago' | null;
@@ -58,7 +59,10 @@ export function VistaCreditos({ botonCompacto, idInicial }: Props) {
             // de crear y el total de todos juntos (siempre, aunque haya uno solo).
             <div className="lg:grid lg:grid-cols-12 lg:items-start lg:gap-6">
               <div className="lg:col-span-8">
-                {/* Lo primero son los créditos; solo el botón de pago del más urgente lleva luz. */}
+                {/* Lo primero es la salud de las deudas (la misma del plan de
+                    Presupuesto): ahí se decide si tomar otro crédito. Después, los
+                    créditos; solo el botón de pago del más urgente lleva luz. */}
+                {activos.length > 0 && <TusDeudas />}
                 {activos.length > 0 && (
                   <ul aria-label="Créditos activos" className="m-0 flex list-none flex-col gap-4 px-4 py-0 lg:grid lg:grid-cols-2 lg:px-0">
                     {activos.map((c, indice) => (
