@@ -5,6 +5,15 @@ import { fechaEnMesSeleccionado, fechaLocalISO } from '../utils/fechas';
 
 export type DatosMovimiento = NuevaTransaccion & { dia: string };
 
+// Lo que llega ya escrito en un movimiento nuevo (pagar un fijo, separar el
+// ahorro, registrar el ingreso): la persona solo revisa y confirma.
+export interface MovimientoInicial {
+  tipo?: Tipo;
+  monto?: number;
+  categoriaId?: string;
+  item?: string;
+}
+
 export const PASOS_MOVIMIENTO = ['Monto', 'Categoría', 'Detalle'] as const;
 const ULTIMO_PASO = PASOS_MOVIMIENTO.length - 1;
 // Lo justo para ver el aro y el ✓ de la categoría elegida antes de que la
@@ -16,13 +25,14 @@ interface Argumentos {
   categorias: Categoria[];
   transaccion?: Transaccion | null;
   mesSeleccionado: Date;
+  inicial?: MovimientoInicial | null;
   onGuardar: (datos: DatosMovimiento) => Promise<void>;
 }
 
 // Estado y reglas del formulario de movimientos. Un movimiento nuevo se llena
 // por pasos (monto → categoría → detalle); al editar, la hoja muestra todos
 // los campos a la vez y el paso no se usa.
-export function useFormularioMovimiento({ abierto, categorias, transaccion, mesSeleccionado, onGuardar }: Argumentos) {
+export function useFormularioMovimiento({ abierto, categorias, transaccion, mesSeleccionado, inicial, onGuardar }: Argumentos) {
   const [tipo, setTipo] = useState<Tipo>('egreso');
   const [monto, setMonto] = useState('');
   const [item, setItem] = useState('');
@@ -46,10 +56,11 @@ export function useFormularioMovimiento({ abierto, categorias, transaccion, mesS
       setCategoriaId(transaccion.categoriaId);
       setDia(fechaLocalISO(new Date(transaccion.fecha)));
     } else {
-      setTipo('egreso');
-      setMonto('');
-      setItem('');
-      setCategoriaId(masUsada('egreso'));
+      const tipoInicial = inicial?.tipo ?? 'egreso';
+      setTipo(tipoInicial);
+      setMonto(inicial?.monto ? String(Math.round(inicial.monto)) : '');
+      setItem(inicial?.item ?? '');
+      setCategoriaId(inicial?.categoriaId ?? masUsada(tipoInicial));
       // Hoy si se está viendo el mes actual; en otro mes, el mismo número de
       // día (o el último, si no existe). Queda a la vista para cambiarlo.
       setDia(fechaLocalISO(fechaEnMesSeleccionado(mesSeleccionado)));

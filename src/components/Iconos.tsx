@@ -55,6 +55,16 @@ export function IconoReportes(props: PropsIcono) {
   );
 }
 
+// Un círculo partido: el ingreso repartido en bolsillos.
+export function IconoPresupuesto(props: PropsIcono) {
+  return (
+    <Trazo {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 3.5V12l6 6" />
+    </Trazo>
+  );
+}
+
 export function IconoPerfil(props: PropsIcono) {
   return (
     <Trazo {...props}>

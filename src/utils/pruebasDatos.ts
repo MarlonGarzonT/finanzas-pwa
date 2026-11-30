@@ -2,7 +2,7 @@
 import type { Categoria, GastoAnual, Naturaleza, Tipo, Transaccion } from '../types';
 
 export function categoria(id: string, tipo: Tipo, naturaleza: Naturaleza, esFijo = false): Categoria {
-  return { id, nombre: id, emoji: '🏷️', tipo, naturaleza, esFijo };
+  return { id, nombre: id, emoji: '🏷️', tipo, naturaleza, esFijo, bolsilloConfirmado: false };
 }
 
 let siguienteId = 0;
@@ -14,10 +14,12 @@ export function movimiento(
   categoriaId: string,
   tipo: Tipo = 'egreso',
   prestamoId: string | null = null,
-  creditoId: string | null = null
+  creditoId: string | null = null,
+  item = 'prueba',
+  gastoFijoId: string | null = null
 ): Transaccion {
   siguienteId += 1;
-  return { id: `t${siguienteId}`, fecha: fecha.toISOString(), item: 'prueba', categoriaId, tipo, monto, prestamoId, creditoId };
+  return { id: `t${siguienteId}`, fecha: fecha.toISOString(), item, categoriaId, tipo, monto, prestamoId, creditoId, gastoFijoId };
 }
 
 export function gastoAnual(nombre: string, montoEstimado: number, mesVencimiento: number, categoriaId: string | null = null): GastoAnual {

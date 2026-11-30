@@ -130,6 +130,38 @@ html.dark,
   bottom: calc(var(--alto-pestanas) + 0.75rem);
 }
 
+/* En escritorio no hay barra de pestañas (hay barra lateral): todo lo que se
+   medía contra ella vuelve a medir contra el borde. */
+@media (min-width: 1024px) {
+  .k-app {
+    --margen-inferior: 0px;
+    --alto-pestanas: 0px;
+  }
+
+  .fab-sobre-pestanas {
+    bottom: 1.5rem;
+  }
+}
+
+/* Columnas de las pantallas de escritorio: los bloques, listas y tarjetas que en
+   el celular llevan 16 px de margen a cada lado se alinean al borde de su
+   columna (el margen lo da la columna, con su separación entre ellas). */
+@media (min-width: 1024px) {
+  .columna-web .k-block,
+  .columna-web .k-list,
+  .columna-web [class~='mx-4'] {
+    margin-left: 0;
+    margin-right: 0;
+  }
+
+  .columna-web .k-block-title,
+  .columna-web .k-block-header,
+  .columna-web .k-block-footer {
+    padding-left: 0;
+    padding-right: 0;
+  }
+}
+
 .pagina-con-pestanas {
   padding-bottom: calc(var(--alto-pestanas) + 1.5rem);
 }
@@ -428,5 +460,25 @@ textarea {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Aviso "Listo · Deshacer" del Presupuesto: sobre la barra de pestañas (en
+   escritorio --alto-pestanas vale 0). Entra con opacidad y 8px, nada más. */
+.aviso-deshacer {
+  bottom: calc(var(--alto-pestanas) + 0.75rem);
+}
+.aviso-deshacer-visible > div {
+  animation: aviso-entra 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-deshacer-visible > div {
+    animation: none;
   }
 }

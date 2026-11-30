@@ -546,3 +546,62 @@ create policy "usuario ve/edita solo sus creditos" on creditos
 -- sus pagos: deshace todo lo que se registró con él.
 alter table transacciones add column if not exists credito_id uuid references creditos(id) on delete cascade;
 create index if not exists transacciones_credito_idx on transacciones (credito_id) where credito_id is not null;
+
+-- ============================================================================
+-- Presupuesto. Ver docs/spec-presupuesto.md.
+-- ============================================================================
+
+-- Configuración (una fila por usuario; si no existe se usan los valores por defecto).
+create table if not exists presupuesto_config (
+  user_id uuid primary key references auth.users(id) on delete cascade default auth.uid(),
+  modo_ingreso text not null default 'automatico'
+    check (modo_ingreso in ('automatico', 'variable', 'manual')),
+  ingreso_manual numeric check (ingreso_manual > 0),
+  ahorro_tipo text not null default 'porcentaje' check (ahorro_tipo in ('porcentaje', 'monto')),
+  ahorro_valor numeric not null default 10 check (ahorro_valor >= 0),
+  updated_at timestamptz not null default now(),
+  constraint presupuesto_manual_con_valor check (modo_ingreso <> 'manual' or ingreso_manual is not null),
+  constraint presupuesto_porcentaje_valido check (ahorro_tipo <> 'porcentaje' or ahorro_valor <= 100)
+);
+alter table presupuesto_config enable row level security;
+drop policy if exists "usuario ve/edita solo su presupuesto" on presupuesto_config;
+create policy "usuario ve/edita solo su presupuesto" on presupuesto_config
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- Gastos fijos confirmados (las cuotas de créditos NO van aquí: salen de creditos).
+create table if not exists gastos_fijos (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  nombre text not null check (length(trim(nombre)) > 0),
+  categoria_id uuid references categorias(id) on delete set null,
+  monto numeric not null check (monto > 0),
+  dia_del_mes int not null check (dia_del_mes between 1 and 31),
+  activo boolean not null default true,
+  created_at timestamptz not null default now()
+);
+create index if not exists gastos_fijos_user_idx on gastos_fijos (user_id);
+alter table gastos_fijos enable row level security;
+drop policy if exists "usuario ve/edita solo sus gastos fijos" on gastos_fijos;
+create policy "usuario ve/edita solo sus gastos fijos" on gastos_fijos
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+alter table transacciones add column if not exists gasto_fijo_id uuid
+  references gastos_fijos(id) on delete set null;
+create index if not exists transacciones_gasto_fijo_idx on transacciones (gasto_fijo_id)
+  where gasto_fijo_id is not null;
+
+-- Clasificación: hasta que el usuario confirme, la app infiere el bolsillo.
+alter table categorias add column if not exists bolsillo_confirmado boolean not null default false;
+
+-- Recomendaciones descartadas (en la base y no en localStorage: el usuario usa
+-- varios dispositivos).
+create table if not exists recomendaciones_descartadas (
+  user_id uuid not null references auth.users(id) on delete cascade default auth.uid(),
+  clave text not null,
+  hasta date not null,
+  primary key (user_id, clave)
+);
+alter table recomendaciones_descartadas enable row level security;
+drop policy if exists "usuario ve/edita solo sus descartes" on recomendaciones_descartadas;
+create policy "usuario ve/edita solo sus descartes" on recomendaciones_descartadas
+  for all using (auth.uid() = user_id) with check (auth.uid() = user_id);

@@ -1,10 +1,12 @@
-import { BlockFooter, BlockTitle, List, ListItem, Navbar, Page, Preloader } from 'konsta/react';
+import { BlockFooter, BlockTitle, List, ListItem, Navbar, NavbarBackLink, Page, Preloader } from 'konsta/react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { CabeceraPerfil } from '../components/CabeceraPerfil';
 import { Cargando } from '../components/Cargando';
 import { ConstanciaMeses } from '../components/ConstanciaMeses';
 import { DialogoConfirmar } from '../components/DialogoConfirmar';
+import { EncabezadoWeb } from '../components/EncabezadoWeb';
 import { GastosAnualesSheet } from '../components/GastosAnualesSheet';
 import { GestionCategorias } from '../components/GestionCategorias';
 import { IconoAjuste } from '../components/IconoAjuste';
@@ -32,7 +34,15 @@ export function Perfil() {
   const { cerrarSesion, restablecerPassword } = useAuth();
   const [tema, setTema] = usePreferenciaTema();
   const excel = useExportarExcel();
-  const [categoriasAbierto, setCategoriasAbierto] = useState(false);
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const [categoriasAbierto, setCategoriasAbierto] = useState(() => (ubicacion.state as { abrir?: string } | null)?.abrir === 'categorias');
+
+  // Si se entró directo a /perfil no hay a dónde volver: se va al inicio.
+  function volver() {
+    if (ubicacion.key === 'default') navegar('/');
+    else navegar(-1);
+  }
   const [gastosAnualesAbierto, setGastosAnualesAbierto] = useState(false);
   const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
@@ -58,12 +68,19 @@ export function Perfil() {
 
   return (
     <Page className="pagina-con-pestanas">
-      <Navbar centerTitle title="Perfil" />
+      <Navbar
+        className="lg:hidden"
+        centerTitle
+        title="Perfil"
+        left={<NavbarBackLink text="Atrás" aria-label="Atrás" onClick={volver} />}
+      />
+      <EncabezadoWeb titulo="Perfil" />
 
       {cargando || !perfil ? (
         <Cargando />
       ) : (
-        <>
+        <div className="columna-web lg:mx-auto lg:grid lg:max-w-[1480px] lg:grid-cols-12 lg:items-start lg:gap-x-8 lg:px-8">
+          <div className="lg:col-span-5">
           <CabeceraPerfil perfil={perfil} />
 
           <TarjetaAntiguedad antiguedad={perfil.antiguedad} desde={perfil.miembroDesde} />
@@ -76,7 +93,9 @@ export function Perfil() {
             mesesRegistrados={perfil.mesesRegistrados}
           />
 
-          <BlockTitle>Preferencias</BlockTitle>
+          </div>
+          <div className="lg:col-span-7">
+          <BlockTitle className="lg:mt-0!">Preferencias</BlockTitle>
           <List strong inset>
             <ListItem
               media={
@@ -183,7 +202,8 @@ export function Perfil() {
           <p className="m-0 mt-8 text-center text-[13px] text-secundario cifras">
             Mi Cuadre · versión {__VERSION_APP__}
           </p>
-        </>
+          </div>
+        </div>
       )}
 
       <GestionCategorias
