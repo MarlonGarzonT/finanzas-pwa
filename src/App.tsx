@@ -18,6 +18,7 @@ const Historial = lazy(() => import('./pages/Historial').then((m) => ({ default:
 const cargarReportes = () => import('./pages/Reportes');
 const Reportes = lazy(() => cargarReportes().then((m) => ({ default: m.Reportes })));
 const Prestamos = lazy(() => import('./pages/Prestamos').then((m) => ({ default: m.Prestamos })));
+const Presupuesto = lazy(() => import('./pages/Presupuesto').then((m) => ({ default: m.Presupuesto })));
 const Perfil = lazy(() => import('./pages/Perfil').then((m) => ({ default: m.Perfil })));
 
 function AppShell() {
@@ -72,6 +73,7 @@ function AppShell() {
                 <Routes>
                   <Route path="/" element={<Inicio />} />
                   <Route path="/historial" element={<Historial />} />
+                  <Route path="/presupuesto" element={<Presupuesto />} />
                   <Route path="/reportes" element={<Reportes />} />
                   <Route path="/prestamos" element={<Prestamos />} />
                   <Route path="/perfil" element={<Perfil />} />

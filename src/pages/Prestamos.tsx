@@ -2,6 +2,7 @@ import { Link, Navbar, Page } from 'konsta/react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { AvisosPrestamosSheet } from '../components/AvisosPrestamosSheet';
+import { BotonPerfil } from '../components/BotonPerfil';
 import { EncabezadoWeb } from '../components/EncabezadoWeb';
 import { IconoCampana } from '../components/Iconos';
 import { OpcionSelector, SelectorVidrio } from '../components/SelectorVidrio';
@@ -89,7 +90,12 @@ export function Prestamos() {
         className="lg:hidden"
         centerTitle
         title="Préstamos"
-        right={<BotonAvisos push={push} onAbrir={() => setAvisosAbierto(true)} />}
+        right={
+          <>
+            <BotonAvisos push={push} onAbrir={() => setAvisosAbierto(true)} />
+            <BotonPerfil />
+          </>
+        }
       />
       <EncabezadoWeb
         titulo="Préstamos"

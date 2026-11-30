@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { useAbrirMovimiento } from '../components/useAbrirMovimiento';
 import type { Categoria, NuevaTransaccion, Transaccion } from '../types';
 import { resumirMes } from '../utils/contabilidad';
@@ -21,7 +22,10 @@ export function useHistorial() {
   const { transacciones, categorias, cargando, actualizarMovimiento, eliminarMovimiento, crearCategoria } = useFinanzas();
   const [editando, setEditando] = useState<Transaccion | null>(null);
   const abrirMovimiento = useAbrirMovimiento(setEditando);
-  const [filtros, setFiltros] = useState<FiltrosHistorial>(FILTROS_INICIALES);
+  const categoriaInicial = (useLocation().state as { categoriaId?: string } | null)?.categoriaId;
+  const [filtros, setFiltros] = useState<FiltrosHistorial>(() =>
+    categoriaInicial ? { ...FILTROS_INICIALES, categoriaIds: new Set([categoriaInicial]) } : FILTROS_INICIALES
+  );
   const [filtrosAbierto, setFiltrosAbierto] = useState(false);
   const excel = useExportarExcel();
 

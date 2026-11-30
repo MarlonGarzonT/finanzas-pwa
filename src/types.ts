@@ -14,6 +14,9 @@ export interface Categoria {
   tipo: Tipo;
   naturaleza: Naturaleza;
   esFijo: boolean;
+  // Si el usuario ya eligió su bolsillo en Presupuesto (Necesario, Gusto o
+  // Fijo). Mientras no, la app lo infiere de sus movimientos (utils/presupuesto.ts).
+  bolsilloConfirmado: boolean;
 }
 
 export interface CambiosCategoria {
@@ -22,6 +25,7 @@ export interface CambiosCategoria {
   tipo?: Tipo;
   naturaleza?: Naturaleza;
   esFijo?: boolean;
+  bolsilloConfirmado?: boolean;
 }
 
 export interface Transaccion {
@@ -37,6 +41,8 @@ export interface Transaccion {
   // Si es el pago de una cuota de un crédito tuyo (egreso). Cuenta como gasto
   // de deuda y se muestra en Préstamos → Debes: ver utils/creditos.ts.
   creditoId: string | null;
+  // Si es el pago de un gasto fijo confirmado (tabla gastos_fijos).
+  gastoFijoId: string | null;
 }
 
 export interface NuevaTransaccion {
@@ -44,6 +50,7 @@ export interface NuevaTransaccion {
   categoriaId: string;
   tipo: Tipo;
   monto: number;
+  gastoFijoId?: string | null;
 }
 
 // Gasto que llega una vez al año (SOAT, predial, matrícula...). Si tiene
@@ -106,4 +113,39 @@ export interface NuevoCredito {
   plazoMeses: number;
   cuotasPagadasInicial: number;
   fechaPrimeraCuota: string;
+}
+
+// ---- Presupuesto (docs/spec-presupuesto.md) ----
+
+// Los cuatro bolsillos en los que se reparte el ingreso. Lo libre para gustos
+// es lo que queda después de los fijos, lo necesario y el ahorro.
+export type Bolsillo = 'fijo' | 'necesario' | 'gusto' | 'ahorro';
+
+export type ModoIngreso = 'automatico' | 'variable' | 'manual';
+
+export interface PresupuestoConfig {
+  modoIngreso: ModoIngreso;
+  ingresoManual: number | null;
+  ahorroTipo: 'porcentaje' | 'monto';
+  // Porcentaje (0–100) o monto, según ahorroTipo.
+  ahorroValor: number;
+}
+
+// Un gasto que llega cada mes por un valor conocido (celular, arriendo). Las
+// cuotas de créditos no van aquí: salen de la tabla de créditos.
+export interface GastoFijo {
+  id: string;
+  nombre: string;
+  categoriaId: string | null;
+  monto: number;
+  diaDelMes: number;
+  activo: boolean;
+}
+
+export type NuevoGastoFijo = Omit<GastoFijo, 'id'>;
+
+// Recomendación que el usuario descartó hasta un día ('AAAA-MM-DD').
+export interface RecomendacionDescartada {
+  clave: string;
+  hasta: string;
 }

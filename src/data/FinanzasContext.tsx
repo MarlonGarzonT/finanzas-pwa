@@ -1,6 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import * as db from '../db';
+import * as dbPresupuesto from '../dbPresupuesto';
+import { useAccionesPresupuesto, type AccionesPresupuesto } from './accionesPresupuesto';
 import { edadCache, FRESCURA_MS, guardarTextoCache, marcarCacheAlDia, leerCache, leerTextoCache, serializar } from './cacheLocal';
 import { conMovimientos } from '../utils/ordenMovimientos';
 import type {
@@ -8,21 +10,28 @@ import type {
   Categoria,
   Credito,
   GastoAnual,
+  GastoFijo,
   NuevaTransaccion,
   NuevoCredito,
   NuevoGastoAnual,
   NuevoPrestamo,
   Prestamo,
+  PresupuestoConfig,
+  RecomendacionDescartada,
   Tipo,
   Transaccion,
 } from '../types';
 
-interface FinanzasContextValue {
+interface FinanzasContextValue extends AccionesPresupuesto {
   transacciones: Transaccion[];
   categorias: Categoria[];
   gastosAnuales: GastoAnual[];
   prestamos: Prestamo[];
   creditos: Credito[];
+  // Presupuesto: null si el usuario nunca guardó ajustes (valores por defecto).
+  presupuestoConfig: PresupuestoConfig | null;
+  gastosFijos: GastoFijo[];
+  descartes: RecomendacionDescartada[];
   cargando: boolean;
   crearMovimiento: (datos: NuevaTransaccion, fecha: Date) => Promise<void>;
   actualizarMovimiento: (id: string, datos: Partial<NuevaTransaccion>, fecha: Date) => Promise<void>;
@@ -53,7 +62,11 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   const [gastosAnuales, setGastosAnuales] = useState<GastoAnual[]>([]);
   const [prestamos, setPrestamos] = useState<Prestamo[]>([]);
   const [creditos, setCreditos] = useState<Credito[]>([]);
+  const [presupuestoConfig, setPresupuestoConfig] = useState<PresupuestoConfig | null>(null);
+  const [gastosFijos, setGastosFijos] = useState<GastoFijo[]>([]);
+  const [descartes, setDescartes] = useState<RecomendacionDescartada[]>([]);
   const [cargando, setCargando] = useState(true);
+  const accionesPresupuesto = useAccionesPresupuesto({ setCategorias, setPresupuestoConfig, setGastosFijos, setDescartes });
 
   // Último texto guardado/recibido: sirve para no volver a pintar (ni a
   // escribir) cuando el servidor devuelve exactamente lo que ya se veía.
@@ -71,6 +84,9 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
       setGastosAnuales(copia.gastosAnuales);
       setPrestamos(copia.prestamos);
       setCreditos(copia.creditos);
+      setPresupuestoConfig(copia.presupuestoConfig);
+      setGastosFijos(copia.gastosFijos);
+      setDescartes(copia.descartes);
       setCargando(false);
       // Copia de hace instantes: no hay nada nuevo que pedir.
       if (!forzar && edadCache(userId) < FRESCURA_MS) return;
@@ -78,14 +94,26 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
       setCargando(true);
     }
     try {
-      const [cats, trans, anuales, prest, cred] = await Promise.all([
+      const [cats, trans, anuales, prest, cred, config, fijos, desc] = await Promise.all([
         db.obtenerCategorias(userId),
         db.obtenerTransacciones(),
         db.obtenerGastosAnuales(),
         db.obtenerPrestamos(),
         db.obtenerCreditos(),
+        dbPresupuesto.obtenerPresupuestoConfig(),
+        dbPresupuesto.obtenerGastosFijos(),
+        dbPresupuesto.obtenerDescartes(),
       ]);
-      const texto = serializar({ categorias: cats, transacciones: trans, gastosAnuales: anuales, prestamos: prest, creditos: cred });
+      const texto = serializar({
+        categorias: cats,
+        transacciones: trans,
+        gastosAnuales: anuales,
+        prestamos: prest,
+        creditos: cred,
+        presupuestoConfig: config,
+        gastosFijos: fijos,
+        descartes: desc,
+      });
       if (texto !== textoVigente.current) {
         textoVigente.current = texto;
         setCategorias(cats);
@@ -93,6 +121,9 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
         setGastosAnuales(anuales);
         setPrestamos(prest);
         setCreditos(cred);
+        setPresupuestoConfig(config);
+        setGastosFijos(fijos);
+        setDescartes(desc);
         guardarTextoCache(userId, texto);
       } else {
         marcarCacheAlDia(userId);
@@ -126,13 +157,13 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!userId || cargando) return;
     const id = window.setTimeout(() => {
-      const texto = serializar({ categorias, transacciones, gastosAnuales, prestamos, creditos });
+      const texto = serializar({ categorias, transacciones, gastosAnuales, prestamos, creditos, presupuestoConfig, gastosFijos, descartes });
       if (texto === textoVigente.current) return;
       textoVigente.current = texto;
       guardarTextoCache(userId, texto);
     }, 800);
     return () => window.clearTimeout(id);
-  }, [userId, cargando, categorias, transacciones, gastosAnuales, prestamos, creditos]);
+  }, [userId, cargando, categorias, transacciones, gastosAnuales, prestamos, creditos, presupuestoConfig, gastosFijos, descartes]);
 
   async function crearMovimiento(datos: NuevaTransaccion, fecha: Date) {
     if (!userId) return;
@@ -241,6 +272,9 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
         gastosAnuales,
         prestamos,
         creditos,
+        presupuestoConfig,
+        gastosFijos,
+        descartes,
         cargando,
         crearMovimiento,
         actualizarMovimiento,
@@ -259,6 +293,7 @@ export function FinanzasProvider({ children }: { children: ReactNode }) {
         actualizarCredito,
         eliminarCredito,
         registrarPagoCredito,
+        ...accionesPresupuesto,
       }}
     >
       {children}

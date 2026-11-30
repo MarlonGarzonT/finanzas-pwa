@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { useCreditos } from '../data/useCreditos';
 import { usePrestamos } from '../data/usePrestamos';
-import { IconoHistorial, IconoPerfil, IconoPrestamos, IconoReportes, IconoResumen } from './Iconos';
+import { IconoHistorial, IconoPresupuesto, IconoPrestamos, IconoReportes, IconoResumen } from './Iconos';
 
 interface Pestana {
   ruta: string;
@@ -14,13 +14,13 @@ interface Pestana {
 const PESTANAS: Pestana[] = [
   { ruta: '/', etiqueta: 'Resumen', icono: <IconoResumen className="size-7" /> },
   { ruta: '/historial', etiqueta: 'Historial', icono: <IconoHistorial className="size-7" /> },
+  { ruta: '/presupuesto', etiqueta: 'Presupuesto', icono: <IconoPresupuesto className="size-7" /> },
   { ruta: '/reportes', etiqueta: 'Reportes', icono: <IconoReportes className="size-7" /> },
   { ruta: '/prestamos', etiqueta: 'Préstamos', icono: <IconoPrestamos className="size-7" /> },
-  { ruta: '/perfil', etiqueta: 'Perfil', icono: <IconoPerfil className="size-7" /> },
 ];
 
 // Barra de pestañas de iOS: las cinco secciones de primer nivel siempre a
-// un toque. Préstamos lleva una insignia con los vencidos, para que no se
+// un toque (el Perfil se abre desde la foto de la cuenta, BotonPerfil). Préstamos lleva una insignia con los vencidos, para que no se
 // pierdan aunque el teléfono no reciba notificaciones push. Cada pestaña es un link real (NavLink) para que funcione con
 // teclado y lector de pantalla, no solo con el dedo.
 export function BarraPestanas() {

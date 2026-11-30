@@ -1,7 +1,9 @@
 import { Block, BlockTitle, Navbar, Page } from 'konsta/react';
 import { useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { BalanceMes } from '../components/BalanceMes';
 import { BarraFijoVariable } from '../components/BarraFijoVariable';
+import { BotonPerfil } from '../components/BotonPerfil';
 import { BrechaHistorica } from '../components/BrechaHistorica';
 import { Cargando } from '../components/Cargando';
 import { ComparacionMes } from '../components/ComparacionMes';
@@ -23,7 +25,7 @@ import {
   ingresosEgresosPorMes,
   proyeccionFinDeMes,
 } from '../utils/estadisticasMes';
-import { capitalizarPrimera, nombreMes } from '../utils/fechas';
+import { capitalizarPrimera, fechaDesdeISO, nombreMes } from '../utils/fechas';
 import { historialEnCache } from '../utils/historialAcumulado';
 import { aniosConDatos } from '../utils/tablero';
 
@@ -36,7 +38,8 @@ export function Reportes() {
   // Lo principal (la brecha) se pinta primero; las tarjetas de más abajo se
   // montan un par de cuadros después, para que entrar a Reportes no se sienta lento.
   const resto = useMontajeDiferido();
-  const [mesSeleccionado, setMesSeleccionado] = useState(() => new Date());
+  const mesInicial = (useLocation().state as { mes?: string } | null)?.mes;
+  const [mesSeleccionado, setMesSeleccionado] = useState(() => (mesInicial ? fechaDesdeISO(mesInicial) : new Date()));
   const [tipoDona, setTipoDona] = useState<Tipo>('egreso');
 
   const { transaccionesDelMes, categoriaPorId, resumen: contable } = useResumenMes(mesSeleccionado);
@@ -67,7 +70,7 @@ export function Reportes() {
 
   return (
     <Page className="pagina-con-pestanas">
-      <Navbar className="lg:hidden" centerTitle title="Reportes" />
+      <Navbar className="lg:hidden" centerTitle title="Reportes" right={<BotonPerfil />} />
       <EncabezadoWeb
         titulo="Reportes"
         acciones={<SelectorPeriodo mes={mesSeleccionado} anios={anios} onCambiar={setMesSeleccionado} />}

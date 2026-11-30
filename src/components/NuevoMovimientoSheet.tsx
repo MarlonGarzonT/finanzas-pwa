@@ -12,7 +12,7 @@ import { PasosDeslizantes, ProgresoPasos } from './PasosDeslizantes';
 import { ResumenMovimiento } from './ResumenMovimiento';
 import { SelectorCategoria } from './SelectorCategoria';
 import { OpcionSelector, SelectorVidrio } from './SelectorVidrio';
-import { PASOS_MOVIMIENTO, useFormularioMovimiento, type DatosMovimiento } from './useFormularioMovimiento';
+import { PASOS_MOVIMIENTO, useFormularioMovimiento, type DatosMovimiento, type MovimientoInicial } from './useFormularioMovimiento';
 
 interface Props {
   abierto: boolean;
@@ -21,6 +21,8 @@ interface Props {
   // Mes en el que arranca la fecha de un movimiento nuevo (el que la persona
   // tiene elegido en la pantalla desde la que abrió la hoja).
   mesSeleccionado: Date;
+  // Datos ya escritos para un movimiento nuevo (no aplica al editar).
+  inicial?: MovimientoInicial | null;
   onCerrar: () => void;
   // `dia`: 'AAAA-MM-DD' elegido en el formulario; la hora la pone quien guarda.
   onGuardar: (datos: DatosMovimiento) => Promise<void>;
@@ -45,12 +47,13 @@ export function NuevoMovimientoSheet({
   categorias,
   transaccion,
   mesSeleccionado,
+  inicial,
   onCerrar,
   onGuardar,
   onEliminar,
   onCrearCategoria,
 }: Props) {
-  const f = useFormularioMovimiento({ abierto, categorias, transaccion, mesSeleccionado, onGuardar });
+  const f = useFormularioMovimiento({ abierto, categorias, transaccion, mesSeleccionado, inicial, onGuardar });
   const [creandoCategoria, setCreandoCategoria] = useState(false);
   const [confirmandoEliminar, setConfirmandoEliminar] = useState(false);
   // El modo se recuerda mientras la hoja se anima al cerrar: el padre limpia

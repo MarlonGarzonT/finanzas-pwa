@@ -5,7 +5,7 @@ import { useCreditos } from '../data/useCreditos';
 import { usePerfil } from '../data/usePerfil';
 import { usePrestamos } from '../data/usePrestamos';
 import { AvatarUsuario } from './AvatarUsuario';
-import { IconoHistorial, IconoPrestamos, IconoReportes, IconoResumen } from './Iconos';
+import { IconoHistorial, IconoPresupuesto, IconoPrestamos, IconoReportes, IconoResumen } from './Iconos';
 import { SuperficieVidrio } from './SuperficieVidrio';
 
 interface Seccion {
@@ -19,6 +19,7 @@ interface Seccion {
 const SECCIONES: Seccion[] = [
   { ruta: '/', etiqueta: 'Tablero', icono: <IconoResumen className="size-6" /> },
   { ruta: '/historial', etiqueta: 'Historial', icono: <IconoHistorial className="size-6" /> },
+  { ruta: '/presupuesto', etiqueta: 'Presupuesto', icono: <IconoPresupuesto className="size-6" /> },
   { ruta: '/reportes', etiqueta: 'Reportes', icono: <IconoReportes className="size-6" /> },
   { ruta: '/prestamos', etiqueta: 'Préstamos', icono: <IconoPrestamos className="size-6" /> },
 ];

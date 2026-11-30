@@ -40,6 +40,7 @@ function mapCategoria(row: {
   tipo: Tipo;
   naturaleza: Naturaleza;
   es_fijo: boolean;
+  bolsillo_confirmado?: boolean | null;
 }): Categoria {
   return {
     id: row.id,
@@ -48,6 +49,7 @@ function mapCategoria(row: {
     tipo: row.tipo,
     naturaleza: row.naturaleza,
     esFijo: row.es_fijo,
+    bolsilloConfirmado: row.bolsillo_confirmado ?? false,
   };
 }
 
@@ -60,6 +62,7 @@ interface FilaTransaccion {
   monto: number;
   prestamo_id: string | null;
   credito_id: string | null;
+  gasto_fijo_id?: string | null;
 }
 
 function mapTransaccion(row: FilaTransaccion): Transaccion {
@@ -72,13 +75,14 @@ function mapTransaccion(row: FilaTransaccion): Transaccion {
     monto: Number(row.monto),
     prestamoId: row.prestamo_id ?? null,
     creditoId: row.credito_id ?? null,
+    gastoFijoId: row.gasto_fijo_id ?? null,
   };
 }
 
-const COLUMNAS_CATEGORIA = 'id, nombre, emoji, tipo, naturaleza, es_fijo';
+const COLUMNAS_CATEGORIA = 'id, nombre, emoji, tipo, naturaleza, es_fijo, bolsillo_confirmado';
 // semana_del_mes ya no se lee (C3), pero se sigue escribiendo mientras haya
 // teléfonos con la versión anterior, que la exigen al leer.
-const COLUMNAS_TRANSACCION = 'id, fecha, item, categoria_id, tipo, monto, prestamo_id, credito_id';
+const COLUMNAS_TRANSACCION = 'id, fecha, item, categoria_id, tipo, monto, prestamo_id, credito_id, gasto_fijo_id';
 
 export async function obtenerCategorias(userId: string): Promise<Categoria[]> {
   const { data, error } = await supabase
@@ -125,6 +129,7 @@ export async function actualizarCategoria(id: string, cambios: CambiosCategoria)
   if (cambios.tipo !== undefined) payload.tipo = cambios.tipo;
   if (cambios.naturaleza !== undefined) payload.naturaleza = cambios.naturaleza;
   if (cambios.esFijo !== undefined) payload.es_fijo = cambios.esFijo;
+  if (cambios.bolsilloConfirmado !== undefined) payload.bolsillo_confirmado = cambios.bolsilloConfirmado;
 
   const { data, error } = await supabase
     .from('categorias')
@@ -186,6 +191,7 @@ export async function crearTransaccion(
       tipo: nueva.tipo,
       monto: nueva.monto,
       semana_del_mes: calcularSemanaDelMes(fecha),
+      ...(nueva.gastoFijoId ? { gasto_fijo_id: nueva.gastoFijoId } : {}),
     })
     .select(COLUMNAS_TRANSACCION)
     .single();

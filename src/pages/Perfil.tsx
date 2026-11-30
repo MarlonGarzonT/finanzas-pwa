@@ -1,4 +1,5 @@
-import { BlockFooter, BlockTitle, List, ListItem, Navbar, Page, Preloader } from 'konsta/react';
+import { BlockFooter, BlockTitle, List, ListItem, Navbar, NavbarBackLink, Page, Preloader } from 'konsta/react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { CabeceraPerfil } from '../components/CabeceraPerfil';
@@ -33,7 +34,15 @@ export function Perfil() {
   const { cerrarSesion, restablecerPassword } = useAuth();
   const [tema, setTema] = usePreferenciaTema();
   const excel = useExportarExcel();
-  const [categoriasAbierto, setCategoriasAbierto] = useState(false);
+  const navegar = useNavigate();
+  const ubicacion = useLocation();
+  const [categoriasAbierto, setCategoriasAbierto] = useState(() => (ubicacion.state as { abrir?: string } | null)?.abrir === 'categorias');
+
+  // Si se entró directo a /perfil no hay a dónde volver: se va al inicio.
+  function volver() {
+    if (ubicacion.key === 'default') navegar('/');
+    else navegar(-1);
+  }
   const [gastosAnualesAbierto, setGastosAnualesAbierto] = useState(false);
   const [confirmandoSalida, setConfirmandoSalida] = useState(false);
   const [aviso, setAviso] = useState<{ tipo: 'exito' | 'error'; texto: string } | null>(null);
@@ -59,7 +68,12 @@ export function Perfil() {
 
   return (
     <Page className="pagina-con-pestanas">
-      <Navbar className="lg:hidden" centerTitle title="Perfil" />
+      <Navbar
+        className="lg:hidden"
+        centerTitle
+        title="Perfil"
+        left={<NavbarBackLink text="Atrás" aria-label="Atrás" onClick={volver} />}
+      />
       <EncabezadoWeb titulo="Perfil" />
 
       {cargando || !perfil ? (

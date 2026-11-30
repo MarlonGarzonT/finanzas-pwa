@@ -2,8 +2,10 @@ import { Block, BlockTitle, Navbar, Page } from 'konsta/react';
 import { useMemo, useState } from 'react';
 import { BalanceCard } from '../components/BalanceCard';
 import { Cargando } from '../components/Cargando';
+import { FilaPresupuestoResumen } from '../components/FilaPresupuestoResumen';
 import { GraficoGastos } from '../components/GraficoGastos';
 import { BotonFlotante } from '../components/BotonFlotante';
+import { BotonPerfil } from '../components/BotonPerfil';
 import { NuevoMovimientoSheet } from '../components/NuevoMovimientoSheet';
 import { SelectorMes } from '../components/SelectorMes';
 import { UltimosMovimientos } from '../components/UltimosMovimientos';
@@ -67,13 +69,14 @@ export function Resumen() {
 
   return (
     <Page className="pagina-con-fab">
-      <Navbar centerTitle title="Resumen" />
+      <Navbar centerTitle title="Resumen" right={<BotonPerfil />} />
 
       {cargando ? (
         <Cargando />
       ) : (
         <div className="aparecer-suave">
           <SelectorMes mes={mesSeleccionado} onCambiar={setMesSeleccionado} />
+          <FilaPresupuestoResumen mes={mesSeleccionado} />
           <BalanceCard
             disponible={resumen.disponible}
             totalIngresos={resumen.ingresos}

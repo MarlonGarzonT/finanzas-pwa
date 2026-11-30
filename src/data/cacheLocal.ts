@@ -1,4 +1,4 @@
-import type { Categoria, Credito, GastoAnual, Prestamo, Transaccion } from '../types';
+import type { Categoria, Credito, GastoAnual, GastoFijo, PresupuestoConfig, Prestamo, RecomendacionDescartada, Transaccion } from '../types';
 
 // Copia local de los datos del usuario para abrir la app al instante: se
 // muestra lo último que se vio y, en segundo plano, se pide lo nuevo a
@@ -14,6 +14,9 @@ export interface InstantaneaDatos {
   gastosAnuales: GastoAnual[];
   prestamos: Prestamo[];
   creditos: Credito[];
+  presupuestoConfig: PresupuestoConfig | null;
+  gastosFijos: GastoFijo[];
+  descartes: RecomendacionDescartada[];
 }
 
 // Una copia de hace menos de esto se considera al día y no se vuelve a pedir.
@@ -61,12 +64,17 @@ export function leerCache(userId: string): InstantaneaDatos | null {
   try {
     const datos = JSON.parse(texto) as Partial<InstantaneaDatos>;
     if (!Array.isArray(datos.categorias) || !Array.isArray(datos.transacciones)) return null;
+    // Las copias de antes del Presupuesto no traen sus campos: se completan
+    // con los valores de una cuenta que aún no lo ha usado.
     return {
-      categorias: datos.categorias,
-      transacciones: datos.transacciones,
+      categorias: datos.categorias.map((c) => ({ ...c, bolsilloConfirmado: c.bolsilloConfirmado ?? false })),
+      transacciones: datos.transacciones.map((t) => ({ ...t, gastoFijoId: t.gastoFijoId ?? null })),
       gastosAnuales: Array.isArray(datos.gastosAnuales) ? datos.gastosAnuales : [],
       prestamos: Array.isArray(datos.prestamos) ? datos.prestamos : [],
       creditos: Array.isArray(datos.creditos) ? datos.creditos : [],
+      presupuestoConfig: datos.presupuestoConfig ?? null,
+      gastosFijos: Array.isArray(datos.gastosFijos) ? datos.gastosFijos : [],
+      descartes: Array.isArray(datos.descartes) ? datos.descartes : [],
     };
   } catch {
     return null;

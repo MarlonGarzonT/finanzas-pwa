@@ -462,3 +462,23 @@ textarea {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Aviso "Listo · Deshacer" del Presupuesto: sobre la barra de pestañas (en
+   escritorio --alto-pestanas vale 0). Entra con opacidad y 8px, nada más. */
+.aviso-deshacer {
+  bottom: calc(var(--alto-pestanas) + 0.75rem);
+}
+.aviso-deshacer-visible > div {
+  animation: aviso-entra 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes aviso-entra {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aviso-deshacer-visible > div {
+    animation: none;
+  }
+}

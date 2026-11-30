@@ -1,4 +1,5 @@
 import { Badge, Block, BlockTitle, Link, List, Navbar, Page, Preloader, Searchbar } from 'konsta/react';
+import { BotonPerfil } from '../components/BotonPerfil';
 import { Cargando } from '../components/Cargando';
 import { ChipsFiltrosActivos } from '../components/ChipsFiltrosActivos';
 import { FilaMovimiento } from '../components/FilaMovimiento';
@@ -28,7 +29,8 @@ export function Historial() {
             centerTitle
             title="Historial"
             right={
-              hayMovimientos && (
+              <>
+                {hayMovimientos && (
                 <>
                   <Link
                     iconOnly
@@ -53,7 +55,9 @@ export function Historial() {
                     )}
                   </Link>
                 </>
-              )
+                )}
+                <BotonPerfil />
+              </>
             }
             subnavbar={
               hayMovimientos && (
