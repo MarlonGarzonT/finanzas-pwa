@@ -3,7 +3,7 @@ import type { Bolsillo, CambiosCategoria, Categoria } from '../types';
 import { estadosCreditos } from '../utils/creditos';
 import { naturalezaAdmiteFijo } from '../utils/naturalezaCategoria';
 import { calcularPresupuesto, PRESUPUESTO_POR_DEFECTO, type ResultadoPresupuesto } from '../utils/presupuesto';
-import { planDelMes, porDiaDeGustos, teQuedanParaGustos, type PlanDelMes } from '../utils/planRecomendado';
+import { planDelMes, type PlanDelMes } from '../utils/planRecomendado';
 import { recomendaciones, type CambioAplicable, type Recomendacion } from '../utils/recomendaciones';
 import { useFinanzas } from './FinanzasContext';
 
@@ -26,9 +26,6 @@ interface Deshacer {
 
 export interface DatosPresupuesto extends ResultadoPresupuesto, PlanDelMes {
   recomendaciones: Recomendacion[];
-  // Lo que queda para gustos este mes con el tope del plan (§6.2, "Este mes").
-  teQuedan: number;
-  teQuedanPorDia: number | null;
   // Hay un cambio reciente que se puede deshacer.
   puedeDeshacer: boolean;
   aplicar: (cambio: CambioAplicable) => Promise<void>;
@@ -115,13 +112,9 @@ export function usePresupuesto(mes: Date): DatosPresupuesto {
     await cambiarCategoriaPresupuesto(categoria.id, cambiosParaBolsillo(categoria, bolsillo));
   }
 
-  const teQuedan = teQuedanParaGustos(resultado, plan.plan);
-
   return {
     ...resultado,
     ...plan,
-    teQuedan,
-    teQuedanPorDia: porDiaDeGustos(teQuedan, resultado.avance),
     recomendaciones: lista,
     puedeDeshacer: ultimo !== null,
     aplicar,

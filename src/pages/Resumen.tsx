@@ -2,7 +2,6 @@ import { Block, BlockTitle, Navbar, Page } from 'konsta/react';
 import { useMemo, useState } from 'react';
 import { BalanceCard } from '../components/BalanceCard';
 import { Cargando } from '../components/Cargando';
-import { FilaPresupuestoResumen } from '../components/FilaPresupuestoResumen';
 import { GraficoGastos } from '../components/GraficoGastos';
 import { BotonFlotante } from '../components/BotonFlotante';
 import { BotonPerfil } from '../components/BotonPerfil';
@@ -76,7 +75,6 @@ export function Resumen() {
       ) : (
         <div className="aparecer-suave">
           <SelectorMes mes={mesSeleccionado} onCambiar={setMesSeleccionado} />
-          <FilaPresupuestoResumen mes={mesSeleccionado} />
           <BalanceCard
             disponible={resumen.disponible}
             totalIngresos={resumen.ingresos}

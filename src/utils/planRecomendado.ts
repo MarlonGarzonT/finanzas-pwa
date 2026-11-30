@@ -2,7 +2,7 @@ import type { Categoria, Transaccion } from '../types';
 import { clasificar } from './contabilidad';
 import { formatearMesConAnio, type EstadoCredito } from './creditos';
 import { claveMes } from './fechas';
-import type { AvanceDelMes, ResultadoPresupuesto } from './presupuesto';
+import type { ResultadoPresupuesto } from './presupuesto';
 
 // Plan recomendado (docs/spec-presupuesto.md §1.7): según buenas prácticas,
 // cuánto conviene gastar en gustos al mes y en qué porcentaje. Es distinto de
@@ -193,21 +193,4 @@ export function planDelMes(
     return { plan: planRecomendado({ ...datos, ingresoBase: ingresoUltimo }), ingresoBajo: { ingreso: ingresoUltimo } };
   }
   return { plan: planRecomendado(datos), ingresoBajo: null };
-}
-
-// Lo que de verdad queda para gustos este mes: lo menor entre lo que sobra y
-// lo que el plan deja gastar (el tope del plan manda aunque sobre plata). Si
-// el plan no alcanza, la guía es el tope de buena práctica: no deja de
-// decirte cuánto gastar libremente.
-export function teQuedanParaGustos(resultado: ResultadoPresupuesto, plan: PlanRecomendado | null): number {
-  const { quedanParaGustos, gastado } = resultado.avance;
-  if (!plan) return quedanParaGustos;
-  if (!plan.alcanza) return plan.topeGustos.monto - gastado.gusto;
-  return Math.min(quedanParaGustos, plan.gustos.monto - gastado.gusto);
-}
-
-// Por día de lo que queda para gustos, contando hoy (0 si ya no queda). En un
-// mes que ya terminó no aplica.
-export function porDiaDeGustos(teQuedan: number, avance: AvanceDelMes): number | null {
-  return avance.enCurso ? Math.round(Math.max(0, teQuedan) / avance.diasRestantes) : null;
 }
