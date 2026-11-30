@@ -1,9 +1,10 @@
+import { Actions, ActionsButton, ActionsGroup, ActionsLabel, List, ListItem } from 'konsta/react';
 import { useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { BolsilloElegible } from '../data/usePresupuesto';
 import type { Categoria } from '../types';
 import { formatearMonto } from '../utils/fechas';
 import type { BolsilloCategoria, EstadisticaCategoria } from '../utils/presupuesto';
-import { OpcionSelector, SelectorVidrio } from './SelectorVidrio';
 
 interface Props {
   categorias: Categoria[];
@@ -12,27 +13,28 @@ interface Props {
   onCambiar: (categoria: Categoria, bolsillo: BolsilloElegible) => Promise<void>;
 }
 
-const OPCIONES: { valor: BolsilloElegible; texto: string }[] = [
-  { valor: 'necesario', texto: 'Necesario' },
-  { valor: 'gusto', texto: 'Gusto' },
-  { valor: 'fijo', texto: 'Fijo' },
-];
+const NOMBRE_BOLSILLO: Record<BolsilloElegible, string> = { necesario: 'Necesario', gusto: 'Gusto', fijo: 'Fijo' };
+const OPCIONES: BolsilloElegible[] = ['necesario', 'gusto', 'fijo'];
 
-// Cada categoría de gasto en su bolsillo. Lo que la app infirió dice
-// "Detectado"; al elegir, queda "Confirmado" y manda sobre lo detectado.
+// El bolsillo de cada categoría como en Ajustes del iPhone: una fila por
+// categoría con su bolsillo a la derecha; al tocarla, la hoja de acciones de
+// iOS para elegir. Lo inferido dice "Detectado" debajo; al elegir queda
+// confirmado y manda sobre lo detectado.
 export function ClasificacionCategorias({ categorias, clasificacion, estadisticas, onCambiar }: Props) {
+  const [eligiendo, setEligiendo] = useState<Categoria | null>(null);
   const [guardandoId, setGuardandoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const filas = categorias
     .filter((c) => c.tipo === 'egreso')
-    .map((c) => ({ categoria: c, clase: clasificacion.get(c.id), promedio: estadisticas.get(c.id)?.promedioMensual ?? 0 }))
-    .filter((f): f is typeof f & { clase: BolsilloCategoria & { bolsillo: BolsilloElegible } } =>
-      Boolean(f.clase && f.clase.bolsillo && f.clase.bolsillo !== 'ahorro')
-    )
+    .map((c) => ({ categoria: c, bolsillo: clasificacion.get(c.id)?.bolsillo, promedio: estadisticas.get(c.id)?.promedioMensual ?? 0 }))
+    .filter((f): f is typeof f & { bolsillo: BolsilloElegible } => f.bolsillo === 'necesario' || f.bolsillo === 'gusto' || f.bolsillo === 'fijo')
     .sort((a, b) => b.promedio - a.promedio);
 
-  async function elegir(categoria: Categoria, bolsillo: BolsilloElegible) {
+  async function elegir(bolsillo: BolsilloElegible) {
+    const categoria = eligiendo;
+    setEligiendo(null);
+    if (!categoria) return;
     setError(null);
     setGuardandoId(categoria.id);
     try {
@@ -45,49 +47,59 @@ export function ClasificacionCategorias({ categorias, clasificacion, estadistica
   }
 
   return (
-    <div className="flex flex-col gap-2 px-4">
+    <>
       {error && (
-        <p className="m-0 text-[15px] text-alerta" role="alert">
+        <p className="m-0 px-8 pb-2 text-[15px] text-alerta" role="alert">
           {error}
         </p>
       )}
-      {filas.map(({ categoria, clase, promedio }) => (
-        <div
-          key={categoria.id}
-          className="rounded-2xl bg-black/[0.04] p-3 dark:bg-white/[0.07]"
-          aria-busy={guardandoId === categoria.id}
-        >
-          <div className="mb-2 flex items-center gap-2">
-            <span className="text-[20px]" aria-hidden="true">
-              {categoria.emoji}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[16px] font-medium">{categoria.nombre}</span>
-              <span className="block text-[13px] text-secundario cifras">{formatearMonto(Math.round(promedio))}/mes</span>
-            </span>
-            <span
-              className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                categoria.bolsilloConfirmado ? 'bg-black/[0.06] text-secundario dark:bg-white/10' : 'bg-primary/12 text-primary'
-              }`}
-            >
-              {categoria.bolsilloConfirmado ? 'Confirmado' : 'Detectado'}
-            </span>
-          </div>
-          <div role="group" aria-label={`Bolsillo de ${categoria.nombre}`}>
-            <SelectorVidrio>
+      <List strong inset dividers className="mb-6">
+        {filas.map(({ categoria, bolsillo, promedio }) => (
+          <ListItem
+            key={categoria.id}
+            link
+            linkComponent="button"
+            contentClassName="w-full text-left"
+            linkProps={{ type: 'button', 'aria-busy': guardandoId === categoria.id }}
+            onClick={() => setEligiendo(categoria)}
+            media={
+              <span className="flex size-[30px] items-center justify-center text-[22px]" aria-hidden="true">
+                {categoria.emoji}
+              </span>
+            }
+            title={categoria.nombre}
+            text={
+              <span className="cifras">
+                {categoria.bolsilloConfirmado ? '' : 'Detectado · '}
+                {formatearMonto(Math.round(promedio))}/mes
+              </span>
+            }
+            after={<span className="text-[17px]">{NOMBRE_BOLSILLO[bolsillo]}</span>}
+          />
+        ))}
+      </List>
+
+      {createPortal(
+        // Encima de las hojas (que también usan z-40): el menú y su fondo suben juntos.
+        <div className="relative z-50">
+          <Actions opened={eligiendo !== null} onBackdropClick={() => setEligiendo(null)}>
+            <ActionsGroup>
+              <ActionsLabel>{eligiendo ? `¿En qué bolsillo va ${eligiendo.nombre}?` : ''}</ActionsLabel>
               {OPCIONES.map((o) => (
-                <OpcionSelector
-                  key={o.valor}
-                  active={clase.bolsillo === o.valor}
-                  onClick={() => clase.bolsillo !== o.valor || !categoria.bolsilloConfirmado ? void elegir(categoria, o.valor) : undefined}
-                >
-                  {o.texto}
-                </OpcionSelector>
+                <ActionsButton key={o} onClick={() => void elegir(o)}>
+                  {NOMBRE_BOLSILLO[o]}
+                </ActionsButton>
               ))}
-            </SelectorVidrio>
-          </div>
-        </div>
-      ))}
-    </div>
+            </ActionsGroup>
+            <ActionsGroup>
+              <ActionsButton bold onClick={() => setEligiendo(null)}>
+                Cancelar
+              </ActionsButton>
+            </ActionsGroup>
+          </Actions>
+        </div>,
+        document.getElementById('capa-hojas') ?? document.body
+      )}
+    </>
   );
 }

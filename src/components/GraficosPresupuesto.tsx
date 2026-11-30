@@ -30,13 +30,16 @@ interface Parte {
 // Partes de un todo (4 bolsillos): dona con la porción más grande arriba y,
 // al lado, cada bolsillo con su monto y su porcentaje.
 export function DonaReparto({ plan }: { plan: PlanRecomendado }) {
+  // El círculo completo es el ingreso base: las partes siempre suman el 100 %.
+  const r = plan.repartoRecomendado;
   const partes: Parte[] = [
-    { clave: 'necesidades', nombre: 'Necesidades', monto: plan.necesidades.monto },
-    { clave: 'ahorro', nombre: 'Ahorro', monto: plan.ahorro.monto + plan.ahorro.extra },
-    { clave: 'colchon', nombre: 'Colchón', monto: plan.colchon.monto },
-    // Si no alcanza, los gustos se muestran con su tope de buena práctica (como en el hero).
-    { clave: 'gusto', nombre: 'Gustos', monto: plan.alcanza ? plan.gustos.monto : plan.topeGustos.monto },
+    { clave: 'necesidades', nombre: 'Necesidades', monto: r.necesidades },
+    { clave: 'ahorro', nombre: 'Ahorro', monto: r.ahorro },
+    { clave: 'colchon', nombre: 'Colchón', monto: r.colchon },
+    { clave: 'gusto', nombre: 'Gustos', monto: r.gustos },
   ];
+  // Si el plan no alcanza, lo necesario de hoy pasa de lo recomendado: se dice al lado.
+  const necesidadesHoy = plan.alcanza ? null : plan.necesidades.monto;
   const visibles = partes.filter((p) => p.monto > 0);
 
   return (
@@ -84,8 +87,11 @@ export function DonaReparto({ plan }: { plan: PlanRecomendado }) {
             </dt>
             <dd className="m-0">
               <span className="block text-[17px] leading-tight font-bold cifras">{formatearMonto(p.monto)}</span>
-              {/* Siempre sobre el ingreso, como el hero: si no alcanza, la suma pasa de 100 % y se nota. */}
+              {/* Sobre el ingreso: las cuatro partes suman el 100 %. */}
               <span className="text-[13px] text-secundario cifras">{pct(p.monto / plan.ingresoBase)}</span>
+              {p.clave === 'necesidades' && necesidadesHoy !== null && (
+                <span className="block text-[12px] text-alerta cifras">Hoy: {formatearMonto(necesidadesHoy)}</span>
+              )}
             </dd>
           </div>
         ))}
@@ -138,9 +144,9 @@ export function BarrasBolsillos({ presupuesto, avance, plan }: { presupuesto: Pr
   const base: Omit<FilaBolsillo, 'sePaso'>[] = [
     { nombre: 'Fijos', clave: 'fijo', plan: presupuesto.fijosEsperados, real: avance.gastado.fijo },
     { nombre: 'Necesarios', clave: 'necesario', plan: necesariosEsperados, real: avance.gastado.necesario },
-    { nombre: 'Ahorro', clave: 'ahorro', plan: plan.ahorro.monto + plan.ahorro.extra, real: avance.gastado.ahorro },
-    { nombre: 'Colchón', clave: 'colchon', plan: plan.colchon.monto, real: imprevistos },
-    { nombre: 'Gustos', clave: 'gusto', plan: plan.alcanza ? plan.gustos.monto : plan.topeGustos.monto, real: avance.gastado.gusto },
+    { nombre: 'Ahorro', clave: 'ahorro', plan: plan.repartoRecomendado.ahorro, real: avance.gastado.ahorro },
+    { nombre: 'Colchón', clave: 'colchon', plan: plan.repartoRecomendado.colchon, real: imprevistos },
+    { nombre: 'Gustos', clave: 'gusto', plan: plan.repartoRecomendado.gustos, real: avance.gastado.gusto },
   ];
   // En el ahorro, pasarse es bueno: no se marca.
   const filas: FilaBolsillo[] = base.map((f) => ({ ...f, sePaso: f.clave !== 'ahorro' && f.plan > 0 && f.real > f.plan }));

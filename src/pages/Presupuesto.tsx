@@ -7,7 +7,8 @@ import { BotonPerfil } from '../components/BotonPerfil';
 import { Cargando } from '../components/Cargando';
 import { EncabezadoWeb } from '../components/EncabezadoWeb';
 import { HeroPlanPresupuesto } from '../components/HeroPlanPresupuesto';
-import { IndicadoresPresupuesto } from '../components/IndicadoresPresupuesto';
+import { IconoAjuste } from '../components/IconoAjuste';
+import { IconoAjustes } from '../components/Iconos';
 import { ListaFijosDelMes } from '../components/ListaFijosDelMes';
 import { NuevoMovimientoSheet } from '../components/NuevoMovimientoSheet';
 import { BotonPrincipal } from '../components/BotonPrincipal';
@@ -21,7 +22,7 @@ import { useFinanzas } from '../data/FinanzasContext';
 import { usePresupuesto } from '../data/usePresupuesto';
 import type { NuevaTransaccion } from '../types';
 import { fechaConHora, formatearMonto } from '../utils/fechas';
-import type { FijoDelMes } from '../utils/presupuesto';
+import { PRESUPUESTO_POR_DEFECTO, type FijoDelMes } from '../utils/presupuesto';
 import type { AccionRecomendacion } from '../utils/recomendaciones';
 import { aniosConDatos } from '../utils/tablero';
 
@@ -33,11 +34,10 @@ interface Registro {
 
 // Presupuesto. Lo primordial va primero, como el Disponible de Resumen:
 // cuánto puedes gastar en gustos, con el botón de Recomendaciones (el único con
-// efectos de la pantalla). Después, el presupuesto del
-// mes en gráficas (reparto, avance por bolsillo, deudas y fondo), los fijos
-// y los indicadores.
+// efectos de la pantalla). Después, el presupuesto del mes en gráficas
+// (reparto, avance por bolsillo, deudas y fondo) y los fijos.
 export function Presupuesto() {
-  const { cargando, transacciones, categorias, crearMovimiento, crearCategoria } = useFinanzas();
+  const { cargando, transacciones, categorias, crearMovimiento, crearCategoria, presupuestoConfig, gastosFijos } = useFinanzas();
   const navegar = useNavigate();
   const [mes, setMes] = useState(() => new Date());
   const datos = usePresupuesto(mes);
@@ -47,7 +47,7 @@ export function Presupuesto() {
   const [aviso, setAviso] = useState({ visible: false, version: 0 });
   const anios = useMemo(() => aniosConDatos(transacciones), [transacciones]);
 
-  const { presupuesto, avance, fijos, indicadores, recomendaciones, plan } = datos;
+  const { presupuesto, avance, fijos, recomendaciones, plan } = datos;
   const categoriaAhorro = categorias.find((c) => c.tipo === 'egreso' && c.naturaleza === 'ahorro');
 
   const cerrarAviso = useCallback(() => setAviso((a) => ({ ...a, visible: false })), []);
@@ -77,6 +77,15 @@ export function Presupuesto() {
       gastoFijoId: fijo.gastoFijoId,
     });
   }
+
+  const config = presupuestoConfig ?? PRESUPUESTO_POR_DEFECTO;
+  const fijosActivos = gastosFijos.filter((g) => g.activo).length;
+  const resumenAjustes = [
+    `Ingreso ${{ automatico: 'automático', variable: 'variable', manual: 'manual' }[config.modoIngreso]}`,
+    config.ahorroTipo === 'porcentaje' ? `ahorro ${config.ahorroValor} %` : `ahorro ${formatearMonto(config.ahorroValor)}`,
+    // Los gastos fijos solo si hay alguno confirmado: "0 fijos" confundía con las cuotas de créditos.
+    ...(fijosActivos > 0 ? [`${fijosActivos} ${fijosActivos === 1 ? 'gasto fijo' : 'gastos fijos'}`] : []),
+  ].join(' · ');
 
   async function guardarMovimiento({ dia, ...resto }: NuevaTransaccion & { dia: string }) {
     await crearMovimiento({ ...resto, gastoFijoId: registro?.gastoFijoId ?? null }, fechaConHora(dia, new Date()));
@@ -145,24 +154,28 @@ export function Presupuesto() {
           {/* 2. El presupuesto del mes, en gráficas. */}
           {plan && <PresupuestoEnGraficas plan={plan} presupuesto={presupuesto} avance={avance} />}
 
-          {/* 3. Fijos, indicadores y ajustes. */}
-          <section id="fijos" aria-labelledby="titulo-fijos" className="scroll-mt-4 lg:col-span-12 xl:col-span-7">
+          {/* 3. Fijos del mes y ajustes. */}
+          <section id="fijos" aria-labelledby="titulo-fijos" className="scroll-mt-4 lg:col-span-12">
             <BlockTitle id="titulo-fijos">Fijos del mes</BlockTitle>
             <ListaFijosDelMes fijos={fijos} onPagar={pagar} onAbrirCredito={(creditoId) => navegar('/prestamos', { state: { creditoId } })} />
           </section>
-          <div className="lg:col-span-12 xl:col-span-5">
-            {plan && (
-              <section aria-labelledby="titulo-indicadores">
-                <BlockTitle id="titulo-indicadores">Indicadores</BlockTitle>
-                <div className="mx-4 lg:mx-0">
-                  <IndicadoresPresupuesto indicadores={indicadores} />
-                </div>
-              </section>
-            )}
-            <List strong inset className="lg:hidden">
-              <ListItem link title="Ajustes del presupuesto" onClick={() => setAjustesAbierto(true)} />
-            </List>
-          </div>
+          {/* Como una fila de Ajustes de iOS: ícono de color, título y, debajo,
+              cómo está configurado hoy (en escritorio está en el encabezado). */}
+          <List strong inset className="lg:hidden">
+            <ListItem
+              link
+              linkComponent="button"
+              linkProps={{ type: 'button' }}
+              onClick={() => setAjustesAbierto(true)}
+              media={
+                <IconoAjuste color="#8e8e93">
+                  <IconoAjustes className="size-[18px]" />
+                </IconoAjuste>
+              }
+              title="Ajustes del presupuesto"
+              text={resumenAjustes}
+            />
+          </List>
         </div>
       )}
 

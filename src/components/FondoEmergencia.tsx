@@ -16,7 +16,7 @@ const MESES_META = 3;
 export function FondoEmergencia({ plan }: Props) {
   const { meta, actual, mesesParaLograrlo } = plan.fondoEmergencia;
   const porMes = meta / MESES_META;
-  const ahorroMensual = plan.ahorro.monto + plan.ahorro.extra;
+  const ahorroMensual = plan.repartoRecomendado.ahorro;
   const cuando =
     mesesParaLograrlo === 0
       ? 'Ya lo tienes'
