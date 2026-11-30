@@ -106,12 +106,12 @@ export function HistorialEscritorio({ datos: h }: Props) {
             <SuperficieVidrio className="p-3">
               <div className="flex flex-wrap items-center gap-3">
                 <label className="relative min-w-[200px] flex-1">
-                  <span className="sr-only">Buscar movimiento</span>
+                  <span className="sr-only">Buscar movimiento o categoría</span>
                   <input
                     type="search"
                     value={filtros.texto}
                     onChange={(e) => cambiarFiltro({ texto: e.target.value })}
-                    placeholder="Buscar movimiento"
+                    placeholder="Buscar movimiento o categoría"
                     autoComplete="off"
                     className="h-12 w-full rounded-2xl bg-black/[0.05] px-4 text-[16px] placeholder-black/50 focus:outline-2 focus:outline-offset-1 focus:outline-primary dark:bg-white/[0.08] dark:placeholder-white/50"
                   />

@@ -70,18 +70,29 @@ export function agruparPorMes(transacciones: Transaccion[], orden: OrdenHistoria
   return lista;
 }
 
+// Minúsculas y sin tildes: "alimentacion" encuentra "Alimentación".
+function normalizar(texto: string): string {
+  return texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+// La búsqueda mira la descripción y el nombre de la categoría: escribir
+// "comida" trae todo lo de Comida aunque la descripción diga "Almuerzo".
+function coincideBusqueda(t: Transaccion, categoria: Categoria | undefined, texto: string): boolean {
+  return normalizar(t.item).includes(texto) || (categoria !== undefined && normalizar(categoria.nombre).includes(texto));
+}
+
 export function aplicarFiltros(
   transacciones: Transaccion[],
   categoriaPorId: (id: string) => Categoria | undefined,
   filtros: FiltrosHistorial
 ): Transaccion[] {
-  const texto = filtros.texto.trim().toLowerCase();
+  const texto = normalizar(filtros.texto.trim());
   const claveMesFiltro = filtros.mes ? claveMesDeFecha(filtros.mes) : null;
 
   return transacciones.filter((t) => {
     if (filtros.categoriaIds.size > 0 && !filtros.categoriaIds.has(t.categoriaId)) return false;
     if (filtros.tipo !== 'todos' && t.tipo !== filtros.tipo) return false;
-    if (texto && !t.item.toLowerCase().includes(texto)) return false;
+    if (texto && !coincideBusqueda(t, categoriaPorId(t.categoriaId), texto)) return false;
     if (filtros.soloFijos && !categoriaPorId(t.categoriaId)?.esFijo) return false;
     if (filtros.montoMin !== null && t.monto < filtros.montoMin) return false;
     if (filtros.montoMax !== null && t.monto > filtros.montoMax) return false;

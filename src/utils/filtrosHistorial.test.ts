@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { agruparPorMes } from './filtrosHistorial';
-import { movimiento } from './pruebasDatos';
+import { aplicarFiltros, agruparPorMes, FILTROS_INICIALES } from './filtrosHistorial';
+import { buscador, categoria, movimiento } from './pruebasDatos';
 
 // Desordenados a propósito: el Historial no debe depender del orden de llegada.
 const sep20 = movimiento(new Date(2026, 8, 20, 9), 30_000, 'c');
@@ -37,5 +37,33 @@ describe('agruparPorMes (Historial)', () => {
     const grupos = agruparPorMes(desordenados, 'monto');
     expect(grupos.map((g) => g.clave)).toEqual(['2026-11', '2026-10', '2026-09']);
     expect(grupos[0].movimientos.map((t) => t.monto)).toEqual([500_000, 45_000, 12_000]);
+  });
+});
+
+describe('aplicarFiltros: búsqueda', () => {
+  const alimentacion = { ...categoria('ali', 'egreso', 'esencial'), nombre: 'Alimentación' };
+  const transporte = { ...categoria('tra', 'egreso', 'esencial'), nombre: 'Transporte' };
+  const porId = buscador([alimentacion, transporte]);
+  const almuerzo = movimiento(new Date(2026, 10, 3, 12), 18_000, 'ali', 'egreso', null, null, 'Almuerzo');
+  const bus = movimiento(new Date(2026, 10, 4, 7), 3_200, 'tra', 'egreso', null, null, 'Bus al trabajo');
+  const cuota = movimiento(new Date(2026, 10, 5, 9), 700_000, '', 'egreso', null, 'moto', 'Cuota Moto');
+  const todos = [almuerzo, bus, cuota];
+  const buscar = (texto: string) => aplicarFiltros(todos, porId, { ...FILTROS_INICIALES, texto }).map((t) => t.id);
+
+  it('encuentra por el nombre de la categoría', () => {
+    expect(buscar('alimentación')).toEqual([almuerzo.id]);
+  });
+
+  it('sin tildes ni mayúsculas', () => {
+    expect(buscar('ALIMENTACION')).toEqual([almuerzo.id]);
+  });
+
+  it('sigue encontrando por la descripción', () => {
+    expect(buscar('bus')).toEqual([bus.id]);
+    expect(buscar('moto')).toEqual([cuota.id]);
+  });
+
+  it('un movimiento sin categoría no rompe la búsqueda', () => {
+    expect(buscar('transp')).toEqual([bus.id]);
   });
 });

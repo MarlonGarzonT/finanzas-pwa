@@ -1,11 +1,11 @@
-import { Badge, Block, BlockTitle, Link, List, Navbar, Page, Preloader, Searchbar } from 'konsta/react';
+import { Badge, Block, BlockTitle, Link, List, Navbar, Page, Searchbar } from 'konsta/react';
 import { BotonPerfil } from '../components/BotonPerfil';
 import { Cargando } from '../components/Cargando';
 import { ChipsFiltrosActivos } from '../components/ChipsFiltrosActivos';
 import { FilaMovimiento } from '../components/FilaMovimiento';
 import { HistorialEscritorio } from '../components/HistorialEscritorio';
 import { HistorialFiltrosSheet } from '../components/HistorialFiltrosSheet';
-import { IconoDescargar, IconoFiltro } from '../components/Iconos';
+import { IconoFiltro } from '../components/Iconos';
 import { NuevoMovimientoSheet } from '../components/NuevoMovimientoSheet';
 import { useEsEscritorio } from '../components/useEsEscritorio';
 import { useHistorial } from '../data/useHistorial';
@@ -17,7 +17,7 @@ import { FILTROS_INICIALES } from '../utils/filtrosHistorial';
 export function Historial() {
   const h = useHistorial();
   const esEscritorio = useEsEscritorio();
-  const { filtros, setFiltros, filtrosActivos, hayMovimientos, excel, cargando, transacciones, transaccionesFiltradas, grupos, neto, categoriaPorId } = h;
+  const { filtros, setFiltros, filtrosActivos, hayMovimientos, cargando, transacciones, transaccionesFiltradas, grupos, neto, categoriaPorId } = h;
 
   return (
     <Page className="pagina-con-pestanas">
@@ -29,18 +29,11 @@ export function Historial() {
             centerTitle
             title="Historial"
             right={
+              // Dos botones como máximo: con un tercero, a 360 px el título se
+              // corría contra ellos. Exportar a Excel queda en Perfil → Tus datos
+              // (y en el encabezado de escritorio).
               <>
                 {hayMovimientos && (
-                <>
-                  <Link
-                    iconOnly
-                    onClick={excel.exportar}
-                    aria-label={excel.exportando ? 'Generando Excel' : 'Exportar a Excel'}
-                    aria-busy={excel.exportando}
-                    className={excel.exportando ? 'pointer-events-none' : ''}
-                  >
-                    {excel.exportando ? <Preloader className="size-6" /> : <IconoDescargar className="size-7" />}
-                  </Link>
                   <Link
                     iconOnly
                     onClick={() => h.setFiltrosAbierto(true)}
@@ -54,7 +47,6 @@ export function Historial() {
                       </Badge>
                     )}
                   </Link>
-                </>
                 )}
                 <BotonPerfil />
               </>
@@ -63,7 +55,7 @@ export function Historial() {
               hayMovimientos && (
                 <Searchbar
                   value={filtros.texto}
-                  placeholder="Buscar movimiento"
+                  placeholder="Buscar movimiento o categoría"
                   onInput={(e: React.ChangeEvent<HTMLInputElement>) => setFiltros((prev) => ({ ...prev, texto: e.target.value }))}
                   onClear={() => setFiltros((prev) => ({ ...prev, texto: '' }))}
                   clearButton
@@ -73,11 +65,6 @@ export function Historial() {
             }
           />
 
-          {excel.error && (
-            <Block className="my-3 text-[15px] text-alerta" role="alert">
-              {excel.error}
-            </Block>
-          )}
 
           {filtrosActivos > 0 && (
             <ChipsFiltrosActivos
