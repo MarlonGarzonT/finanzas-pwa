@@ -8,8 +8,10 @@ describe('fechaEnMesSeleccionado (fecha inicial del formulario)', () => {
     expect(fechaLocalISO(fechaEnMesSeleccionado(new Date(2026, 9, 1), treintaYUnoOct))).toBe('2026-10-31');
   });
 
-  it('en un mes futuro arranca el día 1, no un día inventado al final (caso Cover)', () => {
-    expect(fechaLocalISO(fechaEnMesSeleccionado(new Date(2026, 10, 1), treintaYUnoOct))).toBe('2026-11-01');
+  it('en un mes futuro arranca hoy, no en ese mes (lo de hoy no se va al mes siguiente)', () => {
+    expect(fechaLocalISO(fechaEnMesSeleccionado(new Date(2026, 10, 1), treintaYUnoOct))).toBe('2026-10-31');
+    // El caso real: el 27 de noviembre, con diciembre a la vista.
+    expect(fechaLocalISO(fechaEnMesSeleccionado(new Date(2026, 11, 1), new Date(2026, 10, 27, 16, 47)))).toBe('2026-11-27');
   });
 
   it('en un mes pasado usa el mismo día, ajustado si el mes es más corto', () => {
